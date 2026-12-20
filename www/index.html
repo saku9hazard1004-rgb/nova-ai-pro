@@ -236,6 +236,7 @@ input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);
 <div class="toast" id="toast" hidden></div>
 
 <script src="native.js"></script>
+<script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 (()=>{
@@ -345,7 +346,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if
 const C=window.claude,STANDALONE=!(C&&C.use);
 let sample=null,dls=null,dict=null,lastErr='';
 const NATIVE=()=>!!(window.NovaNative&&window.NovaNative.Capacitor&&window.NovaNative.Capacitor.isNativePlatform&&window.NovaNative.Capacitor.isNativePlatform());
-const provOK=()=>{const p=S.prov||{};return !!(p.base&&p.key&&p.model)};
+const PROXY=()=>(window.NOVA_CONFIG&&window.NOVA_CONFIG.proxy)||'';
+const provOK=()=>{if(PROXY())return true;const p=S.prov||{};return !!(p.base&&p.key&&p.model)};
 function avail(){const b=$('#banner');
  if(STANDALONE){b.hidden=provOK();if(!provOK())b.textContent=t('need_prov')}
  else if(sample){b.hidden=true}else{b.hidden=false;b.textContent=C?.use?t('conn'):t('noai')}
@@ -371,7 +373,7 @@ function raceAbort(p,sig){if(!sig)return p;return new Promise((res,rej)=>{const 
 function makeProvider(){
  const fn=async(input,opts={})=>{
   if(!provOK())throw{code:'not_configured'};
-  const P=S.prov,base=String(P.base).replace(/\/+$/,'');
+  const P=PROXY()?{base:PROXY(),key:'app',model:window.NOVA_CONFIG.model||'gemini-2.5-flash'}:S.prov,base=String(P.base).replace(/\/+$/,'');
   const msgs=(typeof input==='string'?[{role:'user',content:input}]:input).map(m=>({role:m.role,content:m.content}));
   if(msgs.length>1&&msgs[0].role==='user'&&msgs[1].role==='user')msgs[0].role='system';
   if(opts.images&&opts.images.length){const urls=await Promise.all(opts.images.map(shrink));const li=msgs.length-1;msgs[li]={role:'user',content:[{type:'text',text:msgs[li].content},...urls.map(u=>({type:'image_url',image_url:{url:u}}))]}}
@@ -391,7 +393,7 @@ function makeProvider(){
   const s=text.replace(/```(?:json)?/gi,'');const i=s.search(/[\[{]/);const j=Math.max(s.lastIndexOf(']'),s.lastIndexOf('}'));
   try{if(i<0||j<i)throw 0;return JSON.parse(s.slice(i,j+1))}catch(e){throw{code:'invalid_json'}}};
  return fn}
-function initProv(){const box=$('#provbox');if(!box)return;box.hidden=!STANDALONE;if(!STANDALONE)return;
+function initProv(){const box=$('#provbox');if(!box)return;box.hidden=!STANDALONE||!!PROXY();if(box.hidden)return;
  const sel=$('#ppre');if(!sel.options.length){PRESETS.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=i===0?t('custom'):p[0];sel.append(o)})}
  const P=S.prov||{};$('#pbase').value=P.base||'';$('#pmodel').value=P.model||'';$('#pkey').value=P.key||'';
  const sv=()=>{S.prov={base:$('#pbase').value.trim(),model:$('#pmodel').value.trim(),key:$('#pkey').value.trim()};save();avail()};
