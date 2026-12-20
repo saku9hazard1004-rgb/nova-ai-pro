@@ -1,6 +1,20 @@
 const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
+let cache = { t: 0, ids: [] };
 const err = (s, m) => new Response(JSON.stringify({ error: { message: m } }), { status: s, headers: { ...C, 'Content-Type': 'application/json' } });
+async function listModels(key) {
+  if (cache.ids.length && Date.now() - cache.t < 3600000) return cache.ids;
+  try {
+    const r = await fetch(B + 'models', { headers: { Authorization: 'Bearer ' + key } });
+    const j = await r.json();
+    const ids = (j.data || []).filter(m => m.active !== false).map(m => m.id)
+      .filter(id => !/whisper|tts|guard|orpheus|playai|embed|distil/i.test(id));
+    if (ids.length) cache = { t: Date.now(), ids };
+  } catch (e) {}
+  return cache.ids;
+}
+const rank = id => (/70b|120b|maverick|qwen3-32b|kimi/i.test(id) ? 3 : /scout|32b|20b|versatile/i.test(id) ? 2 : 1) * 10 + (/llama|gpt-oss|qwen|kimi/i.test(id) ? 5 : 0);
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
@@ -17,10 +31,13 @@ export default {
     let body;
     try { body = JSON.parse(text); } catch (e) { return err(400, 'bad json'); }
     if (!Array.isArray(body.messages)) return err(400, 'bad request');
-    const models = text.includes('image_url') ? ['meta-llama/llama-4-scout-17b-16e-instruct'] : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    const img = text.includes('image_url');
+    let ids = (await listModels(env.GROQ_API_KEY)).filter(id => img ? /scout|maverick|vision/i.test(id) : !/scout|maverick|vision/i.test(id));
+    ids.sort((x, y) => rank(y) - rank(x));
+    if (!ids.length) return err(503, 'no model available');
     let up;
-    for (const model of models) {
-      up = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    for (const model of ids.slice(0, 4)) {
+      up = await fetch(B + 'chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_API_KEY },
         body: JSON.stringify({ model, messages: body.messages, stream: !!body.stream }),
