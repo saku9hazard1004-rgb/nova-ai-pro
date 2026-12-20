@@ -1,8 +1,7 @@
-// NOVA AI proxy for Cloudflare Workers. The API key lives only in the Worker secret GEMINI_API_KEY.
-const UPSTREAM = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-const MODEL = 'gemini-2.5-flash';
-const MAX_BODY = 6_000_000;   // bytes (images are shrunk by the app)
-const MAX_PER_MIN = 20;       // requests per IP per minute (per Worker instance)
+const UPSTREAM = 'https://openrouter.ai/api/v1/chat/completions';
+const MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
+const MAX_BODY = 6000000;
+const MAX_PER_MIN = 20;
 const hits = new Map();
 
 const cors = {
@@ -18,7 +17,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method !== 'POST' || !url.pathname.endsWith('/chat/completions')) return err(404, 'not found');
-    if (!env.GEMINI_API_KEY) return err(500, 'server key not set');
+    if (!env.OPENROUTER_API_KEY) return err(500, 'server key not set');
 
     const ip = req.headers.get('CF-Connecting-IP') || 'x';
     const now = Date.now();
@@ -36,7 +35,7 @@ export default {
     const out = { model: MODEL, messages: body.messages, stream: !!body.stream };
     const up = await fetch(UPSTREAM, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GEMINI_API_KEY },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.OPENROUTER_API_KEY },
       body: JSON.stringify(out),
     });
     const h = new Headers(cors);
