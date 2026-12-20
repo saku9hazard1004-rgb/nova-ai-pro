@@ -2,16 +2,19 @@ const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
 let cache = { t: 0, ids: [] };
+let dbg = '';
 const err = (s, m) => new Response(JSON.stringify({ error: { message: m } }), { status: s, headers: { ...C, 'Content-Type': 'application/json' } });
 async function listModels(key) {
   if (cache.ids.length && Date.now() - cache.t < 3600000) return cache.ids;
   try {
     const r = await fetch(B + 'models', { headers: { Authorization: 'Bearer ' + key } });
-    const j = await r.json();
+    const raw = await r.text();
+    dbg = r.status + ' ' + raw.slice(0, 250);
+    const j = JSON.parse(raw);
     const ids = (j.data || []).filter(m => m.active !== false).map(m => m.id)
       .filter(id => !/whisper|tts|guard|orpheus|playai|embed|distil/i.test(id));
     if (ids.length) cache = { t: Date.now(), ids };
-  } catch (e) {}
+  } catch (e) { dbg = dbg || String(e); }
   return cache.ids;
 }
 const rank = id => (/70b|120b|maverick|qwen3-32b|kimi/i.test(id) ? 3 : /scout|32b|20b|versatile/i.test(id) ? 2 : 1) * 10 + (/llama|gpt-oss|qwen|kimi/i.test(id) ? 5 : 0);
@@ -34,7 +37,7 @@ export default {
     const img = text.includes('image_url');
     let ids = (await listModels(env.GROQ_API_KEY)).filter(id => img ? /scout|maverick|vision/i.test(id) : !/scout|maverick|vision/i.test(id));
     ids.sort((x, y) => rank(y) - rank(x));
-    if (!ids.length) return err(503, 'no model available');
+    if (!ids.length) return err(503, 'no model: ' + dbg);
     let up;
     for (const model of ids.slice(0, 4)) {
       up = await fetch(B + 'chat/completions', {
