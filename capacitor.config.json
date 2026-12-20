@@ -1,0 +1,7 @@
+{
+  "appId": "app.nova.ai",
+  "appName": "NOVA AI",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
