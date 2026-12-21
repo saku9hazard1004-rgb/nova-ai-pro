@@ -1,7 +1,7 @@
 const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Nova-Id, X-Nova-Kind', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
-const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40 };
+const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40, tts: 600 };
 const mem = new Map();
 const day = () => new Date(Date.now() + 12600000).toISOString().slice(0, 10);
 const who = req => (req.headers.get('X-Nova-Id') || '').replace(/[^\w-]/g, '').slice(0, 64) || 'ip' + (req.headers.get('CF-Connecting-IP') || 'x');
@@ -85,6 +85,20 @@ async function image(req, env) {
   } catch (e) { last = last + ' | ' + String(e); }
   return err(502, 'image failed: ' + last.slice(0, 200));
 }
+async function tts(req, env) {
+  const id = who(req);
+  if (!(await qok(env, id, 'tts'))) return err(429, 'limit:tts');
+  let j;
+  try { j = await req.json(); } catch (e) { return err(400, 'bad json'); }
+  const q = String(j.text || '').slice(0, 200);
+  if (!q) return err(400, 'no text');
+  const r = await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + (j.lang === 'fa' ? 'fa' : 'en') + '&q=' + encodeURIComponent(q), { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Safari/537.36' } });
+  if (!r.ok) return err(502, 'tts ' + r.status);
+  const u8 = new Uint8Array(await r.arrayBuffer());
+  if (u8.length < 500) return err(502, 'tts empty');
+  await qinc(env, id, 'tts');
+  return new Response(JSON.stringify({ audio: b64(u8) }), { headers: { ...C, 'Content-Type': 'application/json' } });
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
@@ -92,6 +106,7 @@ export default {
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
     if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
     if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }
+    if (req.method === 'POST' && pth.endsWith('/tts')) return tts(req, env);
     if (req.method === 'POST' && pth.endsWith('/search')) return search(req);
     if (req.method === 'GET' && pth.endsWith('/models')) {
       if (!env.GROQ_API_KEY) return err(500, 'server key not set');
