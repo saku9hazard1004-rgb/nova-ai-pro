@@ -261,7 +261,7 @@ prompt:'توضیح تصویر',img_ph:'مثلاً: ایوان یک مسجد قد
 making:'در حال طراحی تصویر…',no_imgs:'هنوز تصویری نساخته‌ای',dl_svg:'دانلود SVG',dl_png:'دانلود PNG',use_prompt:'استفاده از این توضیح',
 proj_title:'پروژه‌ها',proj_new:'پروژه جدید',proj_empty:'هنوز پروژه‌ای نداری. یک پروژه بساز و از AI بخواه کدش را بنویسد.',pname:'نام پروژه',pdesc:'توضیح کوتاه',pins:'دستورالعمل پروژه (اختیاری)',create:'ساخت',
 back:'بازگشت',files:'فایل‌ها',nofiles:'هنوز فایلی ساخته نشده.',build_ph:'چه چیزی ساخته یا تغییر داده شود؟ مثلاً: یک صفحه‌ی ماشین‌حساب فارسی با طراحی تیره',build:'بساز / ویرایش کن',
-preview:'پیش‌نمایش',code:'کد',zip:'دانلود ZIP',dup:'کپی پروژه',delp:'حذف پروژه',history_p:'تاریخچه درخواست‌ها',files_n:'فایل',
+preview:'پیش‌نمایش',pfull:'باز کردن تمام‌صفحه',phtml:'دانلود صفحه (HTML)',ptab:'تب جدید',pclose:'بستن',code:'کد',zip:'دانلود ZIP',dup:'کپی پروژه',delp:'حذف پروژه',history_p:'تاریخچه درخواست‌ها',files_n:'فایل',
 tools_title:'ابزارها',run:'اجرا',result:'نتیجه',input:'ورودی',
 ui_lang:'زبان رابط',resp_lang:'زبان پاسخ هوش مصنوعی',theme:'پوسته',th_auto:'خودکار',th_light:'روشن',th_dark:'تیره',
 avail:'آنچه در این نسخه کار می‌کند',need:'آنچه نیاز به بک‌اند دارد',need_note:'این بخش‌ها در یک صفحه‌ی وب تنها ساخته نمی‌شوند و عمداً شبیه‌سازی نشده‌اند:',
@@ -293,7 +293,7 @@ prompt:'Describe the image',img_ph:'e.g. an old mosque iwan at sunset with blue 
 making:'Drawing…',no_imgs:'No images yet',dl_svg:'Download SVG',dl_png:'Download PNG',use_prompt:'Reuse prompt',
 proj_title:'Projects',proj_new:'New project',proj_empty:'No projects yet. Create one and ask AI to write the code.',pname:'Project name',pdesc:'Short description',pins:'Project instructions (optional)',create:'Create',
 back:'Back',files:'Files',nofiles:'No files yet.',build_ph:'What should be built or changed? e.g. a dark-themed calculator page',build:'Build / edit',
-preview:'Preview',code:'Code',zip:'Download ZIP',dup:'Duplicate',delp:'Delete project',history_p:'Request history',files_n:'files',
+preview:'Preview',pfull:'Open fullscreen',phtml:'Download page (HTML)',ptab:'New tab',pclose:'Close',code:'Code',zip:'Download ZIP',dup:'Duplicate',delp:'Delete project',history_p:'Request history',files_n:'files',
 tools_title:'Tools',run:'Run',result:'Result',input:'Input',
 ui_lang:'Interface language',resp_lang:'AI response language',theme:'Theme',th_auto:'Auto',th_light:'Light',th_dark:'Dark',
 avail:'What works in this version',need:'What needs a backend',need_note:'These cannot be built honestly inside a single web page, so they are not faked:',
@@ -592,8 +592,9 @@ function renderProject(box,p){
   const mk=(l,fn,cls)=>{const b=document.createElement('button');b.className='btn sm '+(cls||'');b.style.flex='none';b.textContent=l;b.onclick=fn;bar.append(b)};
   mk(t('code'),()=>{ptab='code';renderProjects()},ptab==='code'?'pri':'');
   if(p.files.find(x=>x.path==='index.html'))mk(t('preview'),()=>{ptab='pv';renderProjects()},ptab==='pv'?'pri':'');
+  if(p.files.find(x=>x.path==='index.html')){mk(t('pfull'),()=>openFull(p),'pri');mk(t('phtml'),()=>dl((p.name.replace(/[^\p{L}\p{N}._ -]/gu,'').trim()||'site')+'.html',new Blob([bundleHTML(p)],{type:'text/html'})));if(!NATIVE())mk(t('ptab'),()=>{const u=URL.createObjectURL(new Blob([bundleHTML(p)],{type:'text/html'}));window.open(u,'_blank')})}
   mk(t('copy'),()=>copyText(f.content));mk('PDF',()=>exportPDF(f.path,'```\n'+f.content+'\n```'));mk(t('zip'),()=>zipProject(p));fc.append(bar);
-  if(ptab==='pv'&&p.files.find(x=>x.path==='index.html')){const fr=document.createElement('iframe');fr.className='pv';fr.setAttribute('sandbox','allow-scripts');fr.srcdoc=p.files.find(x=>x.path==='index.html').content;fc.append(fr)}
+  if(ptab==='pv'&&p.files.find(x=>x.path==='index.html')){const fr=document.createElement('iframe');fr.className='pv';fr.setAttribute('sandbox','allow-scripts');fr.srcdoc=bundleHTML(p);fc.append(fr)}
   else{const c=document.createElement('div');c.className='code';c.innerHTML=`<div class="codebar"><span>${esc(f.path)}</span><button data-copy>${esc(t('copy'))}</button></div><pre><code></code></pre>`;$('code',c).textContent=f.content;fc.append(c)}}
  box.append(fc);
  if(p.hist.length){const h=document.createElement('div');h.className='card panel';h.style.marginBottom='12px';h.innerHTML=`<h2 style="font-size:16px">${esc(t('history_p'))}</h2>`;p.hist.slice().reverse().forEach(x=>{const d=document.createElement('div');d.className='hist';d.innerHTML=`<b></b><div></div>`;$('b',d).textContent=x.req;$('div',d).textContent=x.sum||'';h.append(d)});box.append(h)}
@@ -602,12 +603,18 @@ function renderProject(box,p){
  const b2=document.createElement('button');b2.className='btn danger';b2.style.flex='none';b2.textContent=t('delp');b2.onclick=()=>{S.projects=S.projects.filter(z=>z.id!==p.id);S.pcur=null;save();renderProjects()};ac.append(b1,b2);box.append(ac)}
 async function buildProject(p,req,att){if(!req||!needAI()||pbusy)return;const io=att?await imgOpts(att.imgs()):{};const atx=att?att.txt():'';pbusy=true;pctl=new AbortController();renderProjects();
  const ex=p.files.map(f=>`### FILE: ${f.path}\n${f.content.slice(0,7000)}`).join('\n\n');const L=RL[S.resp==='auto'?'fa':S.resp];
- const q=`You are a senior software engineer working inside a project workspace.\nProject: "${p.name}". Description: ${p.desc||'-'}. Project instructions: ${p.ins||'-'}.\n\nExisting files:\n${ex||'(none yet)'}\n\nUser request: ${req}${atx?'\n\nAttached files:\n'+atx:''}${io.images?'\n\n(Reference images are attached; use them as visual reference.)':''}\n\nReply with ONLY one JSON object: {"summary":"2-3 sentences in ${L} on what you did","files":[{"path":"index.html","content":"..."}]}\nRules: include the COMPLETE content of every file you create or change, omit unchanged files, at most 6 files, paths relative with no leading slash. Unless asked otherwise build a self-contained static web project (index.html with inline CSS and JS, no external network calls). User-visible text in ${L}; for Persian use dir="rtl" and a system font stack.`;
+ const q=`You are a senior software engineer working inside a project workspace.\nProject: "${p.name}". Description: ${p.desc||'-'}. Project instructions: ${p.ins||'-'}.\n\nExisting files:\n${ex||'(none yet)'}\n\nUser request: ${req}${atx?'\n\nAttached files:\n'+atx:''}${io.images?'\n\n(Reference images are attached; use them as visual reference.)':''}\n\nReply with ONLY one JSON object: {"summary":"2-3 sentences in ${L} on what you did","files":[{"path":"index.html","content":"..."}]}\nRules: include the COMPLETE content of every file you create or change, omit unchanged files, at most 6 files, paths relative with no leading slash. Unless asked otherwise build a complete, polished, mobile-first, responsive, working web site or web app: one self-contained index.html with inline CSS and JS (no external libraries or network calls; games, tools, calculators, landing pages, dashboards and apps must really work and look professional). Never use placeholders or TODOs. User-visible text in ${L}; for Persian use dir="rtl" and a system font stack.`;
  try{const r=await sample.json(q,{signal:pctl.signal,cache:false,...io});if(!r||!Array.isArray(r.files)||!r.files.length)throw{code:'invalid_json'};
   r.files.forEach(f=>{const path=safePath(f.path);if(!path||typeof f.content!=='string')return;const x=p.files.find(z=>z.path===path);if(x)x.content=f.content;else p.files.push({path,content:f.content})});
   p.hist.push({req,sum:String(r.summary||'').slice(0,400),ts:Date.now()});p.ts=Date.now();pfile=safePath(r.files[0].path)||pfile;ptab=p.files.find(x=>x.path==='index.html')?'pv':'code';save()}
  catch(e){if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code))}
  pbusy=false;pctl=null;if(S.pcur===p.id&&$('#v-projects').classList.contains('on'))renderProjects()}
+function bundleHTML(p){let h=(p.files.find(x=>x.path==='index.html')||{content:''}).content;const get=n=>p.files.find(x=>x.path===n.replace(/^\.?\//,''));
+ h=h.replace(/<link[^>]+href=["']([^"']+\.css)["'][^>]*>/gi,(m,u)=>{const f=get(u);return f?'<style>'+f.content+'</style>':m});
+ h=h.replace(/<script([^>]*)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const f=get(u);return f?'<script'+a+b+'>'+f.content.replace(/<\/script/gi,'<\\/script')+'<\/script>':m});return h}
+function openFull(p){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column';
+ const b=document.createElement('button');b.className='btn danger';b.textContent='✕ '+t('pclose');b.style.cssText='border-radius:0;flex:none;padding:12px';b.onclick=()=>o.remove();
+ const fr=document.createElement('iframe');fr.setAttribute('sandbox','allow-scripts allow-forms allow-modals');fr.style.cssText='flex:1;border:0;width:100%;background:#fff';fr.srcdoc=bundleHTML(p);o.append(b,fr);document.body.append(o)}
 async function zipProject(p){if(!window.JSZip){const f=p.files.find(x=>x.path==='index.html')||p.files[0];if(f)dl(f.path.split('/').pop().replace(/[^\w.-]/g,'_')||'file.txt',f.content);return}
  const z=new JSZip();p.files.forEach(f=>z.file(f.path,f.content));const b=await z.generateAsync({type:'blob'});dl((p.name.replace(/[^\p{L}\p{N}._ -]/gu,'').trim()||'nova-project')+'.zip',b)}
 
@@ -716,12 +723,12 @@ function renderVideo(){const box=$('#vbody');if(!box)return;box.innerHTML=`<h2>$
  const g=document.createElement('div');g.className='two';const L=document.createElement('div');L.className='card panel';const R=document.createElement('div');R.className='card panel';
  R.innerHTML='<canvas id="vc" hidden style="width:100%;border-radius:10px;background:#000"></canvas><p class="sub" id="vst"></p><div id="vout"></div><div id="aout" class="bubble"></div>';
  g.append(L,R);box.append(g);({text:panelText,imgs:panelImgs,edit:panelEdit,an:panelAn})[V.mode](L);paintOut();if(V.mode==='an'&&A.md)$('#aout').innerHTML=md(A.md);vbusy(V.busy)}
-function slideBlock(L){
+function slideBlock(L,simple){
  const s=document.createElement('div');s.className='row';
  s.innerHTML=`<label class="f"><span>${esc(t('vaspect'))}</span><select id="var"><option>16:9</option><option>9:16</option><option>1:1</option></select></label><label class="f"><span>${esc(t('vsec'))}</span><input type="number" id="vsec" min="2" max="10"></label>`;L.append(s);
  $('#var',s).value=V.ar;$('#vsec',s).value=V.sec;$('#var',s).onchange=e=>{V.ar=e.target.value};$('#vsec',s).onchange=e=>{V.sec=Math.max(2,Math.min(10,+e.target.value||4));V.slides.forEach(x=>x.dur=V.sec);renderSlideList()};
  const k=document.createElement('label');k.className='f';k.style.cssText='flex-direction:row;align-items:center';k.innerHTML=`<input type="checkbox" id="vkb" style="width:auto"> ${esc(t('vkb'))}`;L.append(k);$('#vkb',k).checked=V.kb;$('#vkb',k).onchange=e=>{V.kb=e.target.checked};
- const sl=document.createElement('div');sl.id='slist';L.append(sl);
+ if(simple)return;const sl=document.createElement('div');sl.id='slist';L.append(sl);
  const r=document.createElement('div');r.className='row';r.innerHTML=`<button class="btn pri vact" id="vr" style="flex:none">${esc(t('vrender'))}</button><button class="btn danger vstopb" id="vs" style="flex:none" hidden>${esc(t('stop'))}</button>`;L.append(r);
  $('#vr',r).onclick=renderSlides;$('#vs',r).onclick=()=>vstop&&vstop();renderSlideList()}
 function renderSlideList(){const box=$('#slist');if(!box)return;box.innerHTML='';
@@ -736,9 +743,9 @@ function renderSlideList(){const box=$('#slist');if(!box)return;box.innerHTML=''
   mk('×',()=>{V.slides.splice(i,1);renderSlideList()});
   r.append(im,ta,d,bs);box.append(r)})}
 function panelText(L){
- L.innerHTML=`<label class="f"><span>${esc(t('vtopic'))}</span><textarea id="vtopic" rows="3" placeholder="${esc(t('vtopic_ph'))}"></textarea></label><div class="row"><label class="f"><span>${esc(t('vscenes'))}</span><select id="vn"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><label class="f"><span>${esc(t('style'))}</span><select id="vstyle">${STYLES.map(s=>`<option value="${s[0]}">${esc(S.ui==='fa'?s[1]:s[2].split(',')[0])}</option>`).join('')}</select></label></div><div class="row"><button class="btn pri vact" id="vgo" style="flex:none">${esc(t('vgo'))}</button><button class="btn danger vstopb" id="vgs" style="flex:none" hidden>${esc(t('stop'))}</button></div>`;
- $('#vgo',L).onclick=t2v;$('#vgs',L).onclick=()=>vstop&&vstop();slideBlock(L)}
-async function t2v(){const topic=($('#vtopic')||{}).value;if(!topic||!topic.trim()||!needAI()||V.busy)return;
+ L.innerHTML=`<label class="f"><span>${esc(t('vtopic'))}</span><textarea id="vtopic" rows="3" placeholder="${esc(t('vtopic_ph'))}"></textarea></label><div class="row"><label class="f"><span>${esc(t('vscenes'))}</span><select id="vn"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><label class="f"><span>${esc(t('style'))}</span><select id="vstyle">${STYLES.map(s=>`<option value="${s[0]}">${esc(S.ui==='fa'?s[1]:s[2].split(',')[0])}</option>`).join('')}</select></label></div><div class="row"><button class="btn pri vact" id="vgo" style="flex:none">${esc(t('vrender'))}</button><button class="btn danger vstopb" id="vgs" style="flex:none" hidden>${esc(t('stop'))}</button></div>`;
+ $('#vgo',L).onclick=async()=>{if(await t2v())await renderSlides()};$('#vgs',L).onclick=()=>vstop&&vstop();slideBlock(L,true)}
+async function t2v(){let okAll=false;const topic=($('#vtopic')||{}).value;if(!topic||!topic.trim()||!needAI()||V.busy)return false;
  const n=+$('#vn').value,style=STYLES.find(s=>s[0]===$('#vstyle').value),lang=RL[S.resp==='auto'?'fa':S.resp],st=$('#vst');const [w,h]=VAR[V.ar];
  vbusy(true);const c=new AbortController();vstop=()=>c.abort();
  try{st.textContent=t('v_prog')+'… (1)';
@@ -748,9 +755,9 @@ async function t2v(){const topic=($('#vtopic')||{}).value;if(!topic||!topic.trim
   let done=0;
   await pool(V.slides,2,async s=>{const q=`You are an expert SVG illustrator. Create ONE finished, self-contained SVG illustration.\nSubject: ${s.visual}\nStyle: ${style[2]}\nCanvas: viewBox="0 0 ${w} ${h}".\nRules: output ONLY the <svg> element. No scripts, no external links, no <image>, no foreignObject. Layered shapes, gradients, lighting, strong composition. No text.`;
    let ok=false;if(rasterOK()){try{s.url=await rasterGen(s.visual,V.ar==='16:9'?'16:9':V.ar==='9:16'?'9:16':'1:1',style[0],'',c.signal);ok=true}catch(e){if(e&&e.code==='cancelled')throw e}}
-   if(!ok){const {text}=await sample(q,{signal:c.signal,cache:false});const svg=cleanSVG(text);if(svg){s.url=svgUrl(sized(svg,w,h))}}done++;const e=$('#vst');if(e)e.textContent=t('v_prog')+'… ('+done+'/'+V.slides.length+')';renderSlideList()});
+   if(!ok){const {text}=await sample(q,{signal:c.signal,cache:false});const svg=cleanSVG(text);if(svg){s.url=svgUrl(sized(svg,w,h))}}done++;const e=$('#vst');if(e)e.textContent=t('v_prog')+'… ('+done+'/'+V.slides.length+')';renderSlideList()});okAll=V.slides.every(x=>x.url);
  }catch(e){if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code))}
- vstop=null;vbusy(false);const e=$('#vst');if(e)e.textContent='';renderSlideList()}
+ vstop=null;vbusy(false);const e=$('#vst');if(e)e.textContent='';renderSlideList();return okAll}
 function panelImgs(L){
  L.innerHTML=`<div class="row"><label class="btn" style="flex:none;cursor:pointer">${esc(t('vadd'))}<input type="file" id="vfi" accept="image/*" multiple hidden></label><button class="btn" id="vg" style="flex:none">${esc(t('vgal'))}</button><button class="btn vact" id="vcp" style="flex:none">${esc(t('vcap'))}</button></div>`;
  $('#vfi',L).onchange=e=>{[...e.target.files].forEach(f=>{if(f.type.startsWith('image/'))V.slides.push({id:uid(),text:'',dur:V.sec,url:URL.createObjectURL(f),blob:f})});e.target.value='';renderSlideList()};
@@ -793,13 +800,13 @@ function mp4Mux(samples,desc,w,h,fps){
  let tot=0;samples.forEach(s=>tot+=s.data.length);
  return cat([ftyp,m1,P(u32(tot+8)),te.encode('mdat'),...samples.map(s=>s.data)])}
 async function pickAvc(w,h){if(!window.VideoEncoder||!window.VideoFrame)return null;
- for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){try{const c={codec,width:w,height:h,bitrate:14e6,framerate:60,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
-async function encodeMp4(cv,draw,total,cfg,onP){const fps=60,n=Math.ceil(total*fps),samples=[];let desc=null,err=null,stop=false;
+ for(const fps of [120,60,30])for(const codec of ['avc1.64002a','avc1.4d002a','avc1.42002a','avc1.640033','avc1.64002a']){try{const c={codec,width:w,height:h,bitrate:fps>=120?20e6:14e6,framerate:fps,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
+async function encodeMp4(cv,draw,total,cfg,onP){const fps=cfg.framerate||60,n=Math.ceil(total*fps),samples=[];let desc=null,err=null,stop=false;
  const enc=new VideoEncoder({output:(ch,meta)=>{const d=new Uint8Array(ch.byteLength);ch.copyTo(d);samples.push({data:d,key:ch.type==='key'});const x=meta&&meta.decoderConfig&&meta.decoderConfig.description;if(x&&!desc)desc=ArrayBuffer.isView(x)?new Uint8Array(x.buffer,x.byteOffset,x.byteLength).slice():new Uint8Array(x).slice()},error:e=>{err=e}});
  enc.configure(cfg);vstop=()=>{stop=true};
- for(let i=0;i<n;i++){if(stop||err)break;draw(i/fps);const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%120===0});f.close();
+ for(let i=0;i<n;i++){if(stop||err)break;draw(i/fps);const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%(fps*2)===0});f.close();
   while(enc.encodeQueueSize>6){await new Promise(r=>setTimeout(r,4))}
-  if(i%16===0){onP(i/n);await new Promise(r=>setTimeout(r,0))}}
+  if(i%24===0){onP(i/n);await new Promise(r=>setTimeout(r,0))}}
  if(stop){try{enc.close()}catch(e){}return null}
  await enc.flush();enc.close();if(err||!samples.length||!desc)throw err||new Error('enc');
  return new Blob([mp4Mux(samples,desc,cfg.width,cfg.height,fps)],{type:'video/mp4'})}
