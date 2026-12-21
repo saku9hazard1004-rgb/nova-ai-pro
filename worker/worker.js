@@ -1,7 +1,7 @@
 const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Nova-Id, X-Nova-Kind', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
-const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40, tts: 600 };
+const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40, tts: 600, pub: 6, apk: 3 };
 const mem = new Map();
 const day = () => new Date(Date.now() + 12600000).toISOString().slice(0, 10);
 const who = req => (req.headers.get('X-Nova-Id') || '').replace(/[^\w-]/g, '').slice(0, 64) || 'ip' + (req.headers.get('CF-Connecting-IP') || 'x');
@@ -99,6 +99,36 @@ async function tts(req, env) {
   await qinc(env, id, 'tts');
   return new Response(JSON.stringify({ audio: b64(u8) }), { headers: { ...C, 'Content-Type': 'application/json' } });
 }
+const GH = 'saku9hazard1004-rgb/nova-ai-pro';
+const gh = (env, path, init = {}) => fetch('https://api.github.com/repos/' + GH + path, { ...init, headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'User-Agent': 'nova-ai', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
+const jr = o => new Response(JSON.stringify(o), { headers: { ...C, 'Content-Type': 'application/json' } });
+async function publish(req, env) {
+  if (!env.GH_TOKEN) return err(501, 'publishing not set up');
+  const uid = who(req);
+  let j;
+  try { j = await req.json(); } catch (e) { return err(400, 'bad json'); }
+  const apk = j.kind === 'app', k = apk ? 'apk' : 'pub';
+  if (!(await qok(env, uid, k))) return err(429, 'limit:' + k);
+  const html = String(j.html || '');
+  if (html.length < 20 || html.length > 700000) return err(400, 'bad size');
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('');
+  const name = String(j.name || 'App').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 30) || 'App';
+  const dir = (apk ? 'apps/' : 'sites/') + id;
+  const r = await gh(env, '/contents/' + dir + '/index.html', { method: 'PUT', body: JSON.stringify({ message: 'publish ' + id, branch: 'pub', content: b64(new TextEncoder().encode(html)) }) });
+  if (!r.ok) return err(502, 'github ' + r.status + ' ' + (await r.text()).slice(0, 150));
+  if (apk) {
+    const d = await gh(env, '/actions/workflows/app.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { id, name } }) });
+    if (!d.ok) return err(502, 'dispatch ' + d.status + ' ' + (await d.text()).slice(0, 150));
+  }
+  await qinc(env, uid, k);
+  return jr({ id, url: 'https://saku9hazard1004-rgb.github.io/nova-ai-pro/' + dir + '/', apk: apk ? 'https://github.com/' + GH + '/releases/download/app-' + id + '/app.apk' : '' });
+}
+async function apkReady(req, env) {
+  const id = (new URL(req.url).searchParams.get('id') || '').replace(/[^a-z0-9]/g, '').slice(0, 12);
+  if (!id || !env.GH_TOKEN) return err(400, 'bad id');
+  const r = await gh(env, '/releases/tags/app-' + id);
+  return jr({ ready: r.ok });
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
@@ -106,6 +136,8 @@ export default {
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
     if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
     if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }
+    if (req.method === 'POST' && pth.endsWith('/publish')) return publish(req, env);
+    if (req.method === 'GET' && pth.endsWith('/apk')) return apkReady(req, env);
     if (req.method === 'POST' && pth.endsWith('/tts')) return tts(req, env);
     if (req.method === 'POST' && pth.endsWith('/search')) return search(req);
     if (req.method === 'GET' && pth.endsWith('/models')) {

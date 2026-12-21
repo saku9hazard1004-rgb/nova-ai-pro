@@ -1,0 +1,52 @@
+name: Build Generated App
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: app id
+        required: true
+      name:
+        description: app name
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      APP_ID: ${{ inputs.id }}
+      APP_NAME: ${{ inputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pub
+      - name: Validate id and prepare web files
+        run: |
+          [[ "$APP_ID" =~ ^[a-z0-9]{6,12}$ ]] || exit 1
+          mkdir -p gen/www
+          cp apps/$APP_ID/index.html gen/www/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Create Capacitor project
+        working-directory: gen
+        run: |
+          npm init -y >/dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          node -e "require('fs').writeFileSync('capacitor.config.json',JSON.stringify({appId:'app.nova.g'+process.env.APP_ID,appName:(process.env.APP_NAME||'App').slice(0,30),webDir:'www',server:{androidScheme:'https'}}))"
+          npx cap add android
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: gen/android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp gen/android/app/build/outputs/apk/debug/app-debug.apk app.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ inputs.id }}
+          name: App ${{ inputs.id }}
+          files: app.apk
+          make_latest: false
