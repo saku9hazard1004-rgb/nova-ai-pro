@@ -63,18 +63,23 @@ export default {
     try { body = JSON.parse(text); } catch (e) { return err(400, 'bad json'); }
     if (!Array.isArray(body.messages)) return err(400, 'bad request');
     const img = text.includes('image_url');
-    let ids = (await listModels(env.GROQ_API_KEY)).filter(id => img ? /scout|maverick|vision/i.test(id) : !/scout|maverick|vision/i.test(id));
-    ids.sort((x, y) => rank(y) - rank(x));
+    const vis = id => /scout|maverick|vision|vl|llama-4|gemma|pixtral|llava|qwen3.5|kimi/i.test(id);
+    let ids = await listModels(env.GROQ_API_KEY);
+    if (img) ids = ids.filter(id => !/compound/i.test(id)).sort((x, y) => (vis(y) ? 100 : 0) + rank(y) - (vis(x) ? 100 : 0) - rank(x));
+    else ids = ids.filter(id => !vis(id) || /gpt-oss|llama-3/i.test(id)).sort((x, y) => rank(y) - rank(x));
     if (!ids.length) return err(503, 'no model: ' + dbg);
     let up;
-    for (const model of ids.slice(0, 4)) {
+    const tried = [];
+    for (const model of ids.slice(0, img ? 8 : 4)) {
       up = await fetch(B + 'chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_API_KEY },
         body: JSON.stringify({ model, messages: body.messages, stream: !!body.stream }),
       });
       if (up.ok || up.status === 401) break;
+      tried.push(model + ' ' + up.status);
     }
+    if (!up.ok && img) return err(up.status, 'no vision model worked: ' + tried.join(', '));
     return new Response(up.body, { status: up.status, headers: { ...C, 'Content-Type': up.headers.get('Content-Type') || 'application/json' } });
   },
 };
