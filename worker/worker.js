@@ -1,6 +1,22 @@
-const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Nova-Id, X-Nova-Kind', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
+const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40 };
+const mem = new Map();
+const day = () => new Date(Date.now() + 12600000).toISOString().slice(0, 10);
+const who = req => (req.headers.get('X-Nova-Id') || '').replace(/[^\w-]/g, '').slice(0, 64) || 'ip' + (req.headers.get('CF-Connecting-IP') || 'x');
+async function qget(env, id, k) {
+  const key = id + ':' + k + ':' + day();
+  let v = mem.get(key);
+  if (v === undefined) { v = 0; if (env.KV) { try { v = +(await env.KV.get(key)) || 0; } catch (e) {} } mem.set(key, v); if (mem.size > 20000) mem.clear(); }
+  return [key, v];
+}
+async function qok(env, id, k) { const [, v] = await qget(env, id, k); return v < LIM[k]; }
+async function qinc(env, id, k) {
+  const [key, v] = await qget(env, id, k); const n = v + 1; mem.set(key, n);
+  if (env.KV && (k !== 'chat' || n % 10 === 0)) { try { await env.KV.put(key, String(n), { expirationTtl: 172800 }); } catch (e) {} }
+}
+async function usage(env, id) { const o = {}; for (const k in LIM) o[k] = [(await qget(env, id, k))[1], LIM[k]]; return new Response(JSON.stringify(o), { headers: { ...C, 'Content-Type': 'application/json' } }); }
 const ihits = new Map();
 let cache = { t: 0, ids: [] };
 let dbg = '';
@@ -44,6 +60,8 @@ async function search(req) {
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
 async function image(req, env) {
   if (!env.AI) return err(501, 'no image model');
+  const id = who(req), kind = req.headers.get('X-Nova-Kind') === 'video' ? 'vimg' : 'img';
+  if (!(await qok(env, id, kind))) return err(429, 'limit:' + kind);
   const ip = req.headers.get('CF-Connecting-IP') || 'x';
   const now = Date.now();
   const a = (ihits.get(ip) || []).filter(t => now - t < 60000);
@@ -59,11 +77,11 @@ async function image(req, env) {
   try {
     const r = await env.AI.run('@cf/bytedance/stable-diffusion-xl-lightning', { prompt, negative_prompt: String(j.negative || '').slice(0, 300), width: w, height: h, num_steps: 8 });
     const u8 = new Uint8Array(await new Response(r).arrayBuffer());
-    if (u8.length > 1000) return new Response(JSON.stringify({ image: 'data:' + (u8[0] === 0xFF ? 'image/jpeg' : 'image/png') + ';base64,' + b64(u8) }), { headers: { ...C, 'Content-Type': 'application/json' } });
+    if (u8.length > 1000) { await qinc(env, id, kind); return new Response(JSON.stringify({ image: 'data:' + (u8[0] === 0xFF ? 'image/jpeg' : 'image/png') + ';base64,' + b64(u8) }), { headers: { ...C, 'Content-Type': 'application/json' } }); }
   } catch (e) { last = String(e); }
   try {
     const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps: 6 });
-    if (r && r.image) return new Response(JSON.stringify({ image: 'data:image/jpeg;base64,' + r.image }), { headers: { ...C, 'Content-Type': 'application/json' } });
+    if (r && r.image) { await qinc(env, id, kind); return new Response(JSON.stringify({ image: 'data:image/jpeg;base64,' + r.image }), { headers: { ...C, 'Content-Type': 'application/json' } }); }
   } catch (e) { last = last + ' | ' + String(e); }
   return err(502, 'image failed: ' + last.slice(0, 200));
 }
@@ -72,6 +90,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
     const pth = new URL(req.url).pathname;
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
+    if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
+    if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }
     if (req.method === 'POST' && pth.endsWith('/search')) return search(req);
     if (req.method === 'GET' && pth.endsWith('/models')) {
       if (!env.GROQ_API_KEY) return err(500, 'server key not set');
@@ -86,6 +106,9 @@ export default {
     if (a.length >= 20) return err(429, 'too many requests');
     a.push(now); hits.set(ip, a);
     if (hits.size > 5000) hits.clear();
+    const uid = who(req);
+    if (!(await qok(env, uid, 'chat'))) return err(429, 'limit:chat');
+    await qinc(env, uid, 'chat');
     const text = await req.text();
     if (text.length > 6000000) return err(413, 'too large');
     let body;

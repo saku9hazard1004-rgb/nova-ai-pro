@@ -267,7 +267,7 @@ ui_lang:'زبان رابط',resp_lang:'زبان پاسخ هوش مصنوعی',th
 avail:'آنچه در این نسخه کار می‌کند',need:'آنچه نیاز به بک‌اند دارد',need_note:'این بخش‌ها در یک صفحه‌ی وب تنها ساخته نمی‌شوند و عمداً شبیه‌سازی نشده‌اند:',
 
 conn:'در حال اتصال به AI…',noai:'اتصال به AI در این نمایش ممکن نیست. صفحه را داخل AI باز کنید.',
-e_not_granted:'اجازه‌ی استفاده از AI داده نشد.',e_rate:'تعداد درخواست‌ها زیاد است یا سهمیه‌ی شما تمام شده. کمی بعد دوباره تلاش کنید.',e_refused:'AI این درخواست را نپذیرفت. آن را تغییر دهید.',e_json:'پاسخ قابل‌خواندن نبود. درخواست را کوتاه‌تر کنید و دوباره بزنید.',e_gen:'خطایی رخ داد. دوباره تلاش کنید.',
+e_not_granted:'اجازه‌ی استفاده از AI داده نشد.',e_limit:'سهمیه‌ی امروز این بخش تمام شد. فردا دوباره امتحان کنید.',e_rate:'تعداد درخواست‌ها زیاد است یا سهمیه‌ی شما تمام شده. کمی بعد دوباره تلاش کنید.',e_refused:'AI این درخواست را نپذیرفت. آن را تغییر دهید.',e_json:'پاسخ قابل‌خواندن نبود. درخواست را کوتاه‌تر کنید و دوباره بزنید.',e_gen:'خطایی رخ داد. دوباره تلاش کنید.',
 dl_fail:'ذخیره‌ی فایل انجام نشد',saved:'ذخیره شد',img_fail:'تصویر کامل نشد. توضیح را ساده‌تر کنید.',
 voice:'ورودی صوتی',
 prov_title:'اتصال به سرویس هوش مصنوعی',prov_note:'آدرس و کلید فقط روی همین دستگاه ذخیره می‌شوند و مستقیم به سرویسی که انتخاب می‌کنید فرستاده می‌شوند. هر سرویس سازگار با OpenAI کار می‌کند.',prov_preset:'سرویس آماده',prov_base:'آدرس API',prov_model:'نام مدل',prov_key:'کلید API',prov_test:'آزمایش اتصال',custom:'دلخواه',
@@ -299,7 +299,7 @@ ui_lang:'Interface language',resp_lang:'AI response language',theme:'Theme',th_a
 avail:'What works in this version',need:'What needs a backend',need_note:'These cannot be built honestly inside a single web page, so they are not faked:',
 
 conn:'Connecting to AI…',noai:'AI is not reachable in this view. Open the page inside AI.',
-e_not_granted:'Permission to use AI was not granted.',e_rate:'Too many requests or your quota is used up. Try again later.',e_refused:'AI declined this request. Change it.',e_json:'The reply could not be read. Shorten the request and retry.',e_gen:'Something went wrong. Try again.',
+e_not_granted:'Permission to use AI was not granted.',e_limit:'Today\'s quota for this feature is used up. Try again tomorrow.',e_rate:'Too many requests or your quota is used up. Try again later.',e_refused:'AI declined this request. Change it.',e_json:'The reply could not be read. Shorten the request and retry.',e_gen:'Something went wrong. Try again.',
 dl_fail:'File was not saved',saved:'Saved',img_fail:'The image did not finish. Simplify the description.',
 voice:'Voice input',
 prov_title:'AI service connection',prov_note:'The address and key are stored only on this device and sent straight to the service you choose. Any OpenAI-compatible service works.',prov_preset:'Preset',prov_base:'API address',prov_model:'Model name',prov_key:'API key',prov_test:'Test connection',custom:'Custom',
@@ -322,7 +322,7 @@ const SY={fa:'ساخت',en:'Make'};
 /* ---------- helpers ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastT;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
-function errMsg(c){return c==='not_configured'?t('need_prov'):c==='bad_key'?t('e_key')+' ['+String(lastErr).slice(0,200)+']':c==='network'?t('e_net'):c==='provider'?t('e_gen')+' '+lastErr:c==='not_granted'||c==='sampling_disabled'?t('e_not_granted'):c==='rate_limited'?t('e_rate'):c==='refused'?t('e_refused'):c==='invalid_json'?t('e_json'):t('e_gen')}
+function errMsg(c){return c==='limit'?t('e_limit'):c==='not_configured'?t('need_prov'):c==='bad_key'?t('e_key')+' ['+String(lastErr).slice(0,200)+']':c==='network'?t('e_net'):c==='provider'?t('e_gen')+' '+lastErr:c==='not_granted'||c==='sampling_disabled'?t('e_not_granted'):c==='rate_limited'?t('e_rate'):c==='refused'?t('e_refused'):c==='invalid_json'?t('e_json'):t('e_gen')}
 async function copyText(s){try{await navigator.clipboard.writeText(s);toast(t('copied'))}catch(e){const a=document.createElement('textarea');a.value=s;document.body.append(a);a.select();try{document.execCommand('copy');toast(t('copied'))}catch(_){}a.remove()}}
 function inline(s){let h=esc(s);h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,،؟!]|$)/g,'$1<em>$2</em>').replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');return h}
 function block(src){const L=src.split('\n');let o='',i=0;
@@ -346,6 +346,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if
 const C=window.claude,STANDALONE=!(C&&C.use);
 let sample=null,dls=null,dict=null,lastErr='';
 const NATIVE=()=>!!(window.NovaNative&&window.NovaNative.Capacitor&&window.NovaNative.Capacitor.isNativePlatform&&window.NovaNative.Capacitor.isNativePlatform());
+const NID=(()=>{try{let k=localStorage.getItem('nova.id');if(!k){k=(crypto.randomUUID?crypto.randomUUID():(Date.now()+''+Math.random()).replace(/\D/g,''));localStorage.setItem('nova.id',k)}return k}catch(e){return 'anon'}})();
+let RK='';
 const PROXY=()=>(window.NOVA_CONFIG&&window.NOVA_CONFIG.proxy)||'';
 const provOK=()=>{if(PROXY())return true;const p=S.prov||{};return !!(p.base&&p.key&&p.model)};
 function avail(){const b=$('#banner');
@@ -378,9 +380,9 @@ function makeProvider(){
   if(msgs.length>1&&msgs[0].role==='user'&&msgs[1].role==='user')msgs[0].role='system';
   if(opts.images&&opts.images.length){const urls=await Promise.all(opts.images.map(shrink));const li=msgs.length-1;msgs[li]={role:'user',content:[{type:'text',text:msgs[li].content},...urls.map(u=>({type:'image_url',image_url:{url:u}}))]}}
   const stream=!NATIVE()&&!!opts.onText;let res;
-  try{res=await raceAbort(fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+P.key},body:JSON.stringify({model:PROXY()?(S.model||''):P.model,messages:msgs,stream}),signal:opts.signal}),opts.signal)}
+  try{res=await raceAbort(fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+P.key,'X-Nova-Id':NID},body:JSON.stringify({model:PROXY()?(S.model||''):P.model,messages:msgs,stream}),signal:opts.signal}),opts.signal)}
   catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled'};lastErr=String(e&&e.message||e);throw{code:'network'}}
-  if(!res.ok){let m='';try{m=(await res.text()).slice(0,300)}catch(e){}lastErr=res.status+' '+m;throw{code:res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':'provider'}}
+  if(!res.ok){let m='';try{m=(await res.text()).slice(0,300)}catch(e){}lastErr=res.status+' '+m;throw{code:res.status===429&&/limit:/.test(m)?'limit':res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':'provider'}}
   let text='';
   if(stream&&res.body&&res.body.getReader){const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
    try{for(;;){const r=await rd.read();if(r.done)break;buf+=dec.decode(r.value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;const d=line.slice(5).trim();if(d==='[DONE]')continue;try{const j=JSON.parse(d),dt=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;if(dt){text+=dt;opts.onText({text,delta:dt})}}catch(e){}}}}
@@ -468,10 +470,10 @@ async function rasterGen(prompt,ratio,styleKey,neg,signal){
  let en=prompt;
  try{const r=await sample('Rewrite this idea as one detailed English prompt for an AI image generator (max 55 words): subject, setting, lighting, composition. Do not add text in the image. Output only the prompt.\n\nIdea: '+prompt,{signal,cache:false});if(r.text&&r.text.trim())en=r.text.trim().replace(/^["“]|["”]$/g,'')}catch(e){if(e&&e.code==='cancelled')throw e}
  const [w,h]=RSIZE[ratio]||RSIZE['1:1'];
- let res;try{res=await raceAbort(fetch(imgApi(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:en+', '+(RASTER[styleKey]||''),negative:neg||'',width:w,height:h}),signal}),signal)}
+ let res;try{res=await raceAbort(fetch(imgApi(),{method:'POST',headers:{'Content-Type':'application/json','X-Nova-Id':NID,'X-Nova-Kind':RK},body:JSON.stringify({prompt:en+', '+(RASTER[styleKey]||''),negative:neg||'',width:w,height:h}),signal}),signal)}
  catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled'};throw{code:'network'}}
  if(res.status===404||res.status===501){rasterDown=true;throw{code:'noimg'}}
- if(!res.ok){let m='';try{m=(await res.text()).slice(0,200)}catch(e){}lastErr=res.status+' '+m;throw{code:'provider'}}
+ if(!res.ok){let m='';try{m=(await res.text()).slice(0,200)}catch(e){}lastErr=res.status+' '+m;throw{code:res.status===429&&/limit:/.test(m)?'limit':'provider'}}
  let j;try{j=await res.json()}catch(e){throw{code:'provider'}}
  if(!j||!j.image||!String(j.image).startsWith('data:image/'))throw{code:'provider'};
  return j.image}
@@ -648,7 +650,9 @@ function renderTools(){const box=$('#tbody');box.innerHTML='';
  TOOLS.forEach(T=>{const b=document.createElement('button');b.className='tc';b.innerHTML=`<b>${esc(T[S.ui])}</b><span>${esc(T['d'+S.ui])}</span>`;b.onclick=()=>{S.tool=T.id;renderTools()};g.append(b)});box.append(g)}
 
 /* ---------- settings ---------- */
-function renderSettings(){initProv();ctoolsInit();
+async function usageShow(){if(!PROXY())return;let el=$('#usage');if(!el){const h=$('#have');if(!h||!h.parentNode)return;el=document.createElement('p');el.id='usage';el.className='sub';h.parentNode.insertBefore(el,h.parentNode.firstChild)}
+ try{const j=await (await fetch(PROXY()+'/usage',{headers:{'X-Nova-Id':NID}})).json();const n=x=>(x||0).toLocaleString(S.ui==='fa'?'fa-IR':'en');const f=k=>n(j[k][0])+'/'+n(j[k][1]);el.textContent=(S.ui==='fa'?'مصرف امروز — گفتگو: ':'Today — chat: ')+f('chat')+(S.ui==='fa'?' · تصویر: ':' · images: ')+f('img')+(S.ui==='fa'?' · ویدیو: ':' · videos: ')+f('vid')}catch(e){}}
+function renderSettings(){usageShow();initProv();ctoolsInit();
  const r=$('#sresp');if(!r.options.length){const a=document.createElement('option');a.value='auto';a.textContent='Auto';r.append(a);Object.keys(RL).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RN[k];r.append(o)})}
  r.value=S.resp;$('#sui').value=S.ui;$('#stheme').value=S.theme;
  const have=S.ui==='fa'?['چت هوشمند با پخش زنده‌ی پاسخ، تاریخچه، جستجو و کپی','استودیوی تصویر (SVG) با ۱۵ سبک و ۴ نسبت','پروژه‌ساز: AI کد می‌نویسد، پیش‌نمایش و ZIP','ابزارهای نوشتن، ترجمه، آزمون و فلش‌کارت','ورودی صوتی (در مرورگرهای پشتیبان)','استودیوی ویدیو: ساخت از متن یا تصویر، ویرایش (برش، سرعت، فیلتر، زیرنویس) و تحلیل','پیوست تصویر و فایل متنی در چت، تصویر، پروژه و ابزارها','رابط فارسی راست‌به‌چپ و انتخاب جدا برای زبان پاسخ']:['Streaming chat with history, search and copy','Image studio (SVG) with 15 styles and 4 ratios','Project builder: AI writes code, preview and ZIP','Writing, translation, quiz and flashcard tools','Voice input (in supported browsers)','Video studio: from text or images, editing (trim, speed, filters, captions) and analysis','Attach images and text files in chat, images, projects and tools','Persian RTL interface with a separate response language'];
@@ -744,7 +748,7 @@ function renderSlideList(){const box=$('#slist');if(!box)return;box.innerHTML=''
   r.append(im,ta,d,bs);box.append(r)})}
 function panelText(L){
  L.innerHTML=`<label class="f"><span>${esc(t('vtopic'))}</span><textarea id="vtopic" rows="3" placeholder="${esc(t('vtopic_ph'))}"></textarea></label><div class="row"><label class="f"><span>${esc(t('vscenes'))}</span><select id="vn"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label><label class="f"><span>${esc(t('style'))}</span><select id="vstyle">${STYLES.map(s=>`<option value="${s[0]}">${esc(S.ui==='fa'?s[1]:s[2].split(',')[0])}</option>`).join('')}</select></label></div><div class="row"><button class="btn pri vact" id="vgo" style="flex:none">${esc(t('vrender'))}</button><button class="btn danger vstopb" id="vgs" style="flex:none" hidden>${esc(t('stop'))}</button></div>`;
- $('#vgo',L).onclick=async()=>{if(await t2v())await renderSlides()};$('#vgs',L).onclick=()=>vstop&&vstop();slideBlock(L,true)}
+ $('#vgo',L).onclick=async()=>{if(!($('#vtopic')||{}).value||!$('#vtopic').value.trim()||V.busy)return;if(!await vq())return;RK='video';let ok=false;try{ok=await t2v()}finally{RK=''}if(ok)await renderSlides(true)};$('#vgs',L).onclick=()=>vstop&&vstop();slideBlock(L,true)}
 async function t2v(){let okAll=false;const topic=($('#vtopic')||{}).value;if(!topic||!topic.trim()||!needAI()||V.busy)return false;
  const n=+$('#vn').value,style=STYLES.find(s=>s[0]===$('#vstyle').value),lang=RL[S.resp==='auto'?'fa':S.resp],st=$('#vst');const [w,h]=VAR[V.ar];
  vbusy(true);const c=new AbortController();vstop=()=>c.abort();
@@ -810,8 +814,10 @@ async function encodeMp4(cv,draw,total,cfg,onP){const fps=cfg.framerate||60,n=Ma
  if(stop){try{enc.close()}catch(e){}return null}
  await enc.flush();enc.close();if(err||!samples.length||!desc)throw err||new Error('enc');
  return new Blob([mp4Mux(samples,desc,cfg.width,cfg.height,fps)],{type:'video/mp4'})}
-async function renderSlides(){if(V.busy)return;if(!V.slides.length||V.slides.some(s=>!s.url)){toast(t('vnone'));return}
+async function vq(){if(!PROXY())return true;try{const r=await fetch(PROXY()+'/video',{method:'POST',headers:{'X-Nova-Id':NID}});if(r.status===429){toast(t('e_limit'));return false}}catch(e){}return true}
+async function renderSlides(skipQ){if(V.busy)return;if(!V.slides.length||V.slides.some(s=>!s.url)){toast(t('vnone'));return}
  if(!window.MediaRecorder&&!window.VideoEncoder){toast(t('v_fail'));return}
+ if(skipQ!==true&&!await vq())return;
  vbusy(true);V.out=null;paintOut();const st=$('#vst');
  try{const [w,h]=VAR[V.ar],cv=$('#vc');cv.width=w;cv.height=h;cv.hidden=false;const ctx=cv.getContext('2d');
   try{await document.fonts.load('700 32px Vazirmatn')}catch(e){}
