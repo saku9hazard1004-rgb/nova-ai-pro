@@ -169,6 +169,7 @@ input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);
     <div class="cmain card">
      <div class="row only-m" style="padding:8px 10px 0;flex:none"><button class="btn sm" id="drawerBtn" data-i="history" style="flex:none"></button></div>
      <div class="msgs" id="msgs" aria-live="polite"></div>
+     <div class="row" id="ctools" hidden style="padding:6px 10px 0;flex:none;gap:6px;flex-wrap:wrap"><select id="msel" style="flex:1;min-width:120px"></select><button class="btn sm" id="webt" data-i="web" style="flex:none"></button><button class="btn sm" id="mtest" data-i="test_model" style="flex:none"></button></div>
      <div class="composer">
       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><div id="chatatt"></div><textarea id="input" rows="1" data-ip="ph_msg"></textarea></div>
       <button class="btn" id="mic" hidden title="mic">🎙</button>
@@ -228,7 +229,6 @@ input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);
     <h2 style="font-size:16px;margin-top:10px" data-i="need"></h2>
     <p class="sub" data-i="need_note"></p>
     <ul class="plain" id="lack"></ul>
-    <div class="row" style="margin-top:8px"><button class="btn danger" id="wipe" data-i="wipe" style="flex:none"></button></div>
    </div>
   </section>
  </main>
@@ -252,7 +252,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setIt
 const D={fa:{
 nav_chat:'چت',nav_image:'تصویر',nav_proj:'پروژه‌ها',nav_tools:'ابزارها',nav_set:'تنظیمات',
 new_chat:'گفتگوی جدید',search_chats:'جستجو در گفتگوها',history:'تاریخچه گفتگوها',ph_msg:'پیامت را بنویس…',send:'ارسال',stop:'توقف',
-regen:'بازتولید',noimg:'مدل تصویر روی سرور فعال نیست؛ تصویر برداری ساخته شد.',copy:'کپی',copied:'کپی شد',del:'حذف',thinking:'در حال فکر کردن',
+regen:'بازتولید',model_auto:'مدل: خودکار',web:'🔍 جستجوی وب',test_model:'آزمایش مدل',web_fail:'جستجوی وب در دسترس نیست؛ بدون جستجو پاسخ داده شد.',sources:'منابع',noimg:'مدل تصویر روی سرور فعال نیست؛ تصویر برداری ساخته شد.',copy:'کپی',copied:'کپی شد',del:'حذف',thinking:'در حال فکر کردن',
 hello:'امروز چه کاری از من برمی‌آید؟',
 s1:'یک برنامه مطالعه‌ی هفتگی برای یادگیری پایتون بنویس',s2:'تفاوت RAM و حافظه ذخیره‌سازی را ساده توضیح بده',s3:'این متن را به انگلیسی ترجمه کن: صبح بخیر، حال شما چطور است؟',s4:'یک ایده‌ی کسب‌وکار کوچک با سرمایه کم پیشنهاد بده',
 untitled:'گفتگوی بدون عنوان',
@@ -265,7 +265,7 @@ preview:'پیش‌نمایش',code:'کد',zip:'دانلود ZIP',dup:'کپی پ�
 tools_title:'ابزارها',run:'اجرا',result:'نتیجه',input:'ورودی',
 ui_lang:'زبان رابط',resp_lang:'زبان پاسخ هوش مصنوعی',theme:'پوسته',th_auto:'خودکار',th_light:'روشن',th_dark:'تیره',
 avail:'آنچه در این نسخه کار می‌کند',need:'آنچه نیاز به بک‌اند دارد',need_note:'این بخش‌ها در یک صفحه‌ی وب تنها ساخته نمی‌شوند و عمداً شبیه‌سازی نشده‌اند:',
-wipe:'پاک کردن همه‌ی داده‌های این برنامه',wiped:'همه‌چیز پاک شد',
+
 conn:'در حال اتصال به AI…',noai:'اتصال به AI در این نمایش ممکن نیست. صفحه را داخل AI باز کنید.',
 e_not_granted:'اجازه‌ی استفاده از AI داده نشد.',e_rate:'تعداد درخواست‌ها زیاد است یا سهمیه‌ی شما تمام شده. کمی بعد دوباره تلاش کنید.',e_refused:'AI این درخواست را نپذیرفت. آن را تغییر دهید.',e_json:'پاسخ قابل‌خواندن نبود. درخواست را کوتاه‌تر کنید و دوباره بزنید.',e_gen:'خطایی رخ داد. دوباره تلاش کنید.',
 dl_fail:'ذخیره‌ی فایل انجام نشد',saved:'ذخیره شد',img_fail:'تصویر کامل نشد. توضیح را ساده‌تر کنید.',
@@ -284,7 +284,7 @@ v_fail:'ساخت ویدیو ناموفق بود. شاید مرورگر شما ض
 en:{
 nav_chat:'Chat',nav_image:'Images',nav_proj:'Projects',nav_tools:'Tools',nav_set:'Settings',
 new_chat:'New chat',search_chats:'Search chats',history:'Chat history',ph_msg:'Type a message…',send:'Send',stop:'Stop',
-regen:'Regenerate',noimg:'The image model is not enabled on the server; drawing a vector image instead.',copy:'Copy',copied:'Copied',del:'Delete',thinking:'Thinking',
+regen:'Regenerate',model_auto:'Model: auto',web:'🔍 Web search',test_model:'Test model',web_fail:'Web search unavailable; answered without it.',sources:'Sources',noimg:'The image model is not enabled on the server; drawing a vector image instead.',copy:'Copy',copied:'Copied',del:'Delete',thinking:'Thinking',
 hello:'What can I help with today?',
 s1:'Write a weekly study plan to learn Python',s2:'Explain RAM vs storage simply',s3:'Translate to Persian: Good morning, how are you?',s4:'Suggest a small low-budget business idea',
 untitled:'Untitled chat',
@@ -297,7 +297,7 @@ preview:'Preview',code:'Code',zip:'Download ZIP',dup:'Duplicate',delp:'Delete pr
 tools_title:'Tools',run:'Run',result:'Result',input:'Input',
 ui_lang:'Interface language',resp_lang:'AI response language',theme:'Theme',th_auto:'Auto',th_light:'Light',th_dark:'Dark',
 avail:'What works in this version',need:'What needs a backend',need_note:'These cannot be built honestly inside a single web page, so they are not faked:',
-wipe:'Erase all data of this app',wiped:'Everything erased',
+
 conn:'Connecting to AI…',noai:'AI is not reachable in this view. Open the page inside AI.',
 e_not_granted:'Permission to use AI was not granted.',e_rate:'Too many requests or your quota is used up. Try again later.',e_refused:'AI declined this request. Change it.',e_json:'The reply could not be read. Shorten the request and retry.',e_gen:'Something went wrong. Try again.',
 dl_fail:'File was not saved',saved:'Saved',img_fail:'The image did not finish. Simplify the description.',
@@ -378,7 +378,7 @@ function makeProvider(){
   if(msgs.length>1&&msgs[0].role==='user'&&msgs[1].role==='user')msgs[0].role='system';
   if(opts.images&&opts.images.length){const urls=await Promise.all(opts.images.map(shrink));const li=msgs.length-1;msgs[li]={role:'user',content:[{type:'text',text:msgs[li].content},...urls.map(u=>({type:'image_url',image_url:{url:u}}))]}}
   const stream=!NATIVE()&&!!opts.onText;let res;
-  try{res=await raceAbort(fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+P.key},body:JSON.stringify({model:P.model,messages:msgs,stream}),signal:opts.signal}),opts.signal)}
+  try{res=await raceAbort(fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+P.key},body:JSON.stringify({model:PROXY()?(S.model||''):P.model,messages:msgs,stream}),signal:opts.signal}),opts.signal)}
   catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled'};lastErr=String(e&&e.message||e);throw{code:'network'}}
   if(!res.ok){let m='';try{m=(await res.text()).slice(0,300)}catch(e){}lastErr=res.status+' '+m;throw{code:res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':'provider'}}
   let text='';
@@ -435,7 +435,7 @@ function renderMsgs(){const c=curChat(),box=$('#msgs');box.innerHTML='';
  if(!c||!c.msgs.length){const h=document.createElement('div');h.className='hello';h.innerHTML=`<h2>${esc(t('hello'))}</h2>`;const ch=document.createElement('div');ch.className='chips';
   ['s1','s2','s3','s4'].forEach(k=>{const b=document.createElement('button');b.className='chip';b.textContent=t(k);b.onclick=()=>{$('#input').value=t(k);sendMsg()};ch.append(b)});h.append(ch);box.append(h);return}
  c.msgs.forEach((m,i)=>box.append(msgEl(m,i,c)));box.scrollTop=box.scrollHeight}
-function renderChat(){if(!S.cur||!curChat()){if(S.chats.length)S.cur=S.chats[0].id;else{const n={id:uid(),title:'',msgs:[],ts:Date.now()};S.chats.unshift(n);S.cur=n.id}}renderList();renderMsgs();setBusy(busy)}
+function renderChat(){ctoolsInit();if(!S.cur||!curChat()){if(S.chats.length)S.cur=S.chats[0].id;else{const n={id:uid(),title:'',msgs:[],ts:Date.now()};S.chats.unshift(n);S.cur=n.id}}renderList();renderMsgs();setBusy(busy)}
 let busy=false,ctl=null;
 function setBusy(b){busy=b;$('#send').hidden=b;$('#stop').hidden=!b}
 function turns(msgs){const arr=[];msgs.forEach(m=>{if(!m.content)return;const l=arr[arr.length-1];if(l&&l.role===m.role)l.content+='\n\n'+m.content;else arr.push({role:m.role,content:m.content})});
@@ -443,9 +443,13 @@ function turns(msgs){const arr=[];msgs.forEach(m=>{if(!m.content)return;const l=
  let tot=0,keep=[];for(let i=arr.length-1;i>=0;i--){tot+=arr[i].content.length;if(tot>120000&&keep.length)break;keep.unshift(arr[i])}
  return [{role:'user',content:SYS()},...keep]}
 async function respond(chat,io={}){if(!needAI())return;const a={role:'assistant',content:''};chat.msgs.push(a);setBusy(true);renderMsgs();ctl=new AbortController();
- try{await sample(turns(chat.msgs.slice(0,-1)),{cache:false,signal:ctl.signal,...io,onText:({text})=>{a.content=text;const last=$('#msgs .msg.ai:last-child .bubble');if(last){const nb=Math.abs($('#msgs').scrollHeight-$('#msgs').scrollTop-$('#msgs').clientHeight)<80;last.innerHTML=md(text);if(nb)$('#msgs').scrollTop=$('#msgs').scrollHeight}}})}
+ let inp=turns(chat.msgs.slice(0,-1)),srcs=[];
+ if(S.web&&STANDALONE&&PROXY()){const lu=[...chat.msgs].reverse().find(m=>m.role==='user');const q=String((lu&&(lu.shown||lu.content))||'').slice(0,200);
+  try{srcs=await webSearch(q,ctl.signal)}catch(e){}
+  if(srcs.length)inp=[{role:'user',content:'Current web search results for the user question. Use them when helpful and mention the source URL.\n'+srcs.map((x,i)=>(i+1)+'. '+x.title+' ('+x.url+')\n'+x.snippet).join('\n')},...inp];else toast(t('web_fail'))}
+ try{await sample(inp,{cache:false,signal:ctl.signal,...io,onText:({text})=>{a.content=text;const last=$('#msgs .msg.ai:last-child .bubble');if(last){const nb=Math.abs($('#msgs').scrollHeight-$('#msgs').scrollTop-$('#msgs').clientHeight)<80;last.innerHTML=md(text);if(nb)$('#msgs').scrollTop=$('#msgs').scrollHeight}}})}
  catch(e){if(e&&e.text)a.content=e.text;if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code));if(!a.content)chat.msgs.pop()}
- ctl=null;setBusy(false);save();renderList();renderMsgs()}
+ if(a.content&&srcs.length)a.content+='\n\n**'+t('sources')+':**\n'+srcs.slice(0,4).map(x=>'- '+x.title+' — '+x.url).join('\n');ctl=null;setBusy(false);save();renderList();renderMsgs()}
 async function sendMsg(){if(busy)return;const i=$('#input'),v=i.value.trim();if(!v&&!catt.items.length)return;if(!needAI())return;const c=curChat();const tx=catt.txt(),names=catt.items.map(x=>x.name);const io=await imgOpts(catt.imgs());c.msgs.push({role:'user',content:(tx?tx+'\n\n':'')+(v||(io.images?'(see attached image)':'')),shown:v,files:names});if(!c.title)c.title=(v||names[0]||'').slice(0,40);c.ts=Date.now();i.value='';i.style.height='';catt.clear();save();respond(c,io)}
 $('#send').onclick=sendMsg;$('#stop').onclick=()=>ctl&&ctl.abort();$('#newChat').onclick=()=>{newChat();$('#chat').classList.remove('drawer')};
 $('#drawerBtn').onclick=()=>$('#chat').classList.toggle('drawer');$('#csearch').oninput=renderList;
@@ -514,6 +518,17 @@ async function imagesToPDF(urls){const pages=[];
  return buildPDF(pages)}
 async function exportPDF(title,text){try{toast(t('making'));const b=await textToPDF(title,text);await dl('nova-'+Date.now().toString(36)+'.pdf',b)}catch(e){toast(t('dl_fail'))}}
 async function imgPDF(im){try{const u=im.url||svgUrl(sized(im.svg,...(AR[im.ratio]||[1024,1024])));toast(t('making'));await dl('nova-'+im.id+'.pdf',await imagesToPDF([u]))}catch(e){toast(t('dl_fail'))}}
+
+
+/* ---------- model picker, web search ---------- */
+let MODELS=[];
+function ctoolsInit(){const bar=$('#ctools');if(!bar)return;bar.hidden=!(STANDALONE&&PROXY());if(bar.hidden)return;
+ const sel=$('#msel'),fill=()=>{sel.innerHTML='';const a=document.createElement('option');a.value='';a.textContent=t('model_auto');sel.append(a);MODELS.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m.replace(/^.*\//,'');sel.append(o)});sel.value=MODELS.includes(S.model)?S.model:''};fill();
+ sel.onchange=()=>{S.model=sel.value;save()};
+ const paintWeb=()=>{$('#webt').classList.toggle('pri',!!S.web)};paintWeb();$('#webt').onclick=()=>{S.web=!S.web;save();paintWeb()};
+ $('#mtest').onclick=async()=>{const b=$('#mtest');b.disabled=true;const t0=performance.now();try{const r=await sample('Reply with one short sentence in Persian saying you work.',{cache:false});toast('✓ '+Math.round(performance.now()-t0)+'ms — '+r.text.trim().slice(0,60))}catch(e){toast(errMsg(e&&e.code))}b.disabled=false};
+ if(!MODELS.length)fetch(PROXY()+'/models').then(r=>r.json()).then(j=>{if(j&&Array.isArray(j.models)){MODELS=j.models;fill()}}).catch(()=>{})}
+async function webSearch(q,signal){try{const r=await raceAbort(fetch(PROXY()+'/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q}),signal}),signal);if(!r.ok)return[];const j=await r.json();return Array.isArray(j.results)?j.results:[]}catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled'};return[]}}
 
 /* ---------- image studio ---------- */
 const AR={'1:1':[1024,1024],'16:9':[1280,720],'9:16':[720,1280],'4:3':[1200,900]};
@@ -626,7 +641,7 @@ function renderTools(){const box=$('#tbody');box.innerHTML='';
  TOOLS.forEach(T=>{const b=document.createElement('button');b.className='tc';b.innerHTML=`<b>${esc(T[S.ui])}</b><span>${esc(T['d'+S.ui])}</span>`;b.onclick=()=>{S.tool=T.id;renderTools()};g.append(b)});box.append(g)}
 
 /* ---------- settings ---------- */
-function renderSettings(){initProv();
+function renderSettings(){initProv();ctoolsInit();
  const r=$('#sresp');if(!r.options.length){const a=document.createElement('option');a.value='auto';a.textContent='Auto';r.append(a);Object.keys(RL).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RN[k];r.append(o)})}
  r.value=S.resp;$('#sui').value=S.ui;$('#stheme').value=S.theme;
  const have=S.ui==='fa'?['چت هوشمند با پخش زنده‌ی پاسخ، تاریخچه، جستجو و کپی','استودیوی تصویر (SVG) با ۱۵ سبک و ۴ نسبت','پروژه‌ساز: AI کد می‌نویسد، پیش‌نمایش و ZIP','ابزارهای نوشتن، ترجمه، آزمون و فلش‌کارت','ورودی صوتی (در مرورگرهای پشتیبان)','استودیوی ویدیو: ساخت از متن یا تصویر، ویرایش (برش، سرعت، فیلتر، زیرنویس) و تحلیل','پیوست تصویر و فایل متنی در چت، تصویر، پروژه و ابزارها','رابط فارسی راست‌به‌چپ و انتخاب جدا برای زبان پاسخ']:['Streaming chat with history, search and copy','Image studio (SVG) with 15 styles and 4 ratios','Project builder: AI writes code, preview and ZIP','Writing, translation, quiz and flashcard tools','Voice input (in supported browsers)','Video studio: from text or images, editing (trim, speed, filters, captions) and analysis','Attach images and text files in chat, images, projects and tools','Persian RTL interface with a separate response language'];
@@ -635,7 +650,6 @@ function renderSettings(){initProv();
 $('#sui').onchange=e=>{S.ui=e.target.value;save();applyUI();renderSettings()};
 $('#sresp').onchange=e=>{S.resp=e.target.value;save()};
 $('#stheme').onchange=e=>{S.theme=e.target.value;save();applyTheme()};
-$('#wipe').onclick=()=>{try{localStorage.removeItem(K)}catch(e){}S={ui:S.ui,resp:'fa',theme:'auto',chats:[],cur:null,imgs:[],projects:[],pcur:null,tool:null};applyTheme();renderChat();renderGal();toast(t('wiped'))};
 
 function applyTheme(){const r=document.documentElement;if(S.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.theme)}
 function applyUI(){const r=document.documentElement;r.lang=S.ui;r.dir=S.ui==='fa'?'rtl':'ltr';

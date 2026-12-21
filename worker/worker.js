@@ -1,4 +1,4 @@
-const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
 const ihits = new Map();
@@ -19,6 +19,28 @@ async function listModels(key) {
   return cache.ids;
 }
 const rank = id => (/70b|120b|maverick|qwen3-32b|kimi/i.test(id) ? 3 : /scout|32b|20b|versatile/i.test(id) ? 2 : 1) * 10 + (/llama|gpt-oss|qwen|kimi/i.test(id) ? 5 : 0);
+const dec = t => t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+async function search(req) {
+  let j;
+  try { j = await req.json(); } catch (e) { return err(400, 'bad json'); }
+  const q = String(j.q || '').slice(0, 200);
+  if (!q) return err(400, 'no query');
+  const r = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Safari/537.36', 'Accept-Language': 'en-US,en;q=0.8' } });
+  const html = await r.text();
+  const out = [];
+  for (const part of html.split('class="result__a"').slice(1)) {
+    if (out.length >= 6) break;
+    const hm = /href="([^"]+)"/.exec(part), tm = /^[^>]*>([\s\S]*?)<\/a>/.exec(part), sm = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/.exec(part);
+    if (!hm || !tm) continue;
+    let u = hm[1].replace(/&amp;/g, '&');
+    const k = /[?&]uddg=([^&]+)/.exec(u);
+    if (k) u = decodeURIComponent(k[1]);
+    if (u.startsWith('//')) u = 'https:' + u;
+    if (!/^https?:/.test(u)) continue;
+    out.push({ title: dec(tm[1]).slice(0, 160), url: u, snippet: dec(sm ? sm[1] : '').slice(0, 300) });
+  }
+  return new Response(JSON.stringify({ results: out }), { headers: { ...C, 'Content-Type': 'application/json' } });
+}
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); };
 async function image(req, env) {
   if (!env.AI) return err(501, 'no image model');
@@ -48,7 +70,14 @@ async function image(req, env) {
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
-    if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/images')) return image(req, env);
+    const pth = new URL(req.url).pathname;
+    if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
+    if (req.method === 'POST' && pth.endsWith('/search')) return search(req);
+    if (req.method === 'GET' && pth.endsWith('/models')) {
+      if (!env.GROQ_API_KEY) return err(500, 'server key not set');
+      const l = await listModels(env.GROQ_API_KEY);
+      return new Response(JSON.stringify({ models: l }), { headers: { ...C, 'Content-Type': 'application/json' } });
+    }
     if (req.method !== 'POST' || !new URL(req.url).pathname.endsWith('/chat/completions')) return err(404, 'not found');
     if (!env.GROQ_API_KEY) return err(500, 'server key not set');
     const ip = req.headers.get('CF-Connecting-IP') || 'x';
@@ -68,6 +97,7 @@ export default {
     if (img) ids = ids.filter(id => !/compound/i.test(id)).sort((x, y) => (vis(y) ? 100 : 0) + rank(y) - (vis(x) ? 100 : 0) - rank(x));
     else ids = ids.filter(id => !vis(id) || /gpt-oss|llama-3/i.test(id)).sort((x, y) => rank(y) - rank(x));
     if (!ids.length) return err(503, 'no model: ' + dbg);
+    if (body.model && ids.includes(body.model)) ids = [body.model, ...ids.filter(x => x !== body.model)];
     let up;
     const tried = [];
     for (const model of ids.slice(0, img ? 8 : 4)) {
