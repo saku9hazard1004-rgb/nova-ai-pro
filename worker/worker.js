@@ -74,15 +74,23 @@ async function image(req, env) {
   const w = Math.max(256, Math.min(1024, Math.round((+j.width || 1024) / 8) * 8));
   const h = Math.max(256, Math.min(1024, Math.round((+j.height || 1024) / 8) * 8));
   let last = '';
-  try {
-    const r = await env.AI.run('@cf/bytedance/stable-diffusion-xl-lightning', { prompt, negative_prompt: String(j.negative || '').slice(0, 300), width: w, height: h, num_steps: 8 });
+  const neg = String(j.negative || '').slice(0, 300) || 'blurry, low quality, deformed, disfigured, bad anatomy, extra fingers, extra limbs, watermark, text, logo, cropped, jpeg artifacts';
+  const sdxl = async () => {
+    const r = await env.AI.run('@cf/bytedance/stable-diffusion-xl-lightning', { prompt, negative_prompt: neg, width: w, height: h, num_steps: 8 });
     const u8 = new Uint8Array(await new Response(r).arrayBuffer());
-    if (u8.length > 1000) { await qinc(env, id, kind); return new Response(JSON.stringify({ image: 'data:' + (u8[0] === 0xFF ? 'image/jpeg' : 'image/png') + ';base64,' + b64(u8) }), { headers: { ...C, 'Content-Type': 'application/json' } }); }
-  } catch (e) { last = String(e); }
-  try {
-    const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps: 6 });
-    if (r && r.image) { await qinc(env, id, kind); return new Response(JSON.stringify({ image: 'data:image/jpeg;base64,' + r.image }), { headers: { ...C, 'Content-Type': 'application/json' } }); }
-  } catch (e) { last = last + ' | ' + String(e); }
+    return u8.length > 1000 ? 'data:' + (u8[0] === 0xFF ? 'image/jpeg' : 'image/png') + ';base64,' + b64(u8) : null;
+  };
+  const flux = async () => {
+    const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps: 8 });
+    return r && r.image ? 'data:image/jpeg;base64,' + r.image : null;
+  };
+  const real = /^(photo|cinema|portrait|product|arch|interior|fantasy)$/.test(String(j.style || ''));
+  for (const run of real ? [flux, sdxl] : [sdxl, flux]) {
+    try {
+      const d = await run();
+      if (d) { await qinc(env, id, kind); return new Response(JSON.stringify({ image: d }), { headers: { ...C, 'Content-Type': 'application/json' } }); }
+    } catch (e) { last = last + ' | ' + String(e); }
+  }
   return err(502, 'image failed: ' + last.slice(0, 200));
 }
 async function tts(req, env) {
