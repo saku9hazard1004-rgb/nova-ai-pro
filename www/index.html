@@ -252,7 +252,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setIt
 const D={fa:{
 nav_chat:'چت',nav_image:'تصویر',nav_proj:'پروژه‌ها',nav_tools:'ابزارها',nav_set:'تنظیمات',
 new_chat:'گفتگوی جدید',search_chats:'جستجو در گفتگوها',history:'تاریخچه گفتگوها',ph_msg:'پیامت را بنویس…',send:'ارسال',stop:'توقف',
-regen:'بازتولید',copy:'کپی',copied:'کپی شد',del:'حذف',thinking:'در حال فکر کردن',
+regen:'بازتولید',noimg:'مدل تصویر روی سرور فعال نیست؛ تصویر برداری ساخته شد.',copy:'کپی',copied:'کپی شد',del:'حذف',thinking:'در حال فکر کردن',
 hello:'امروز چه کاری از من برمی‌آید؟',
 s1:'یک برنامه مطالعه‌ی هفتگی برای یادگیری پایتون بنویس',s2:'تفاوت RAM و حافظه ذخیره‌سازی را ساده توضیح بده',s3:'این متن را به انگلیسی ترجمه کن: صبح بخیر، حال شما چطور است؟',s4:'یک ایده‌ی کسب‌وکار کوچک با سرمایه کم پیشنهاد بده',
 untitled:'گفتگوی بدون عنوان',
@@ -284,7 +284,7 @@ v_fail:'ساخت ویدیو ناموفق بود. شاید مرورگر شما ض
 en:{
 nav_chat:'Chat',nav_image:'Images',nav_proj:'Projects',nav_tools:'Tools',nav_set:'Settings',
 new_chat:'New chat',search_chats:'Search chats',history:'Chat history',ph_msg:'Type a message…',send:'Send',stop:'Stop',
-regen:'Regenerate',copy:'Copy',copied:'Copied',del:'Delete',thinking:'Thinking',
+regen:'Regenerate',noimg:'The image model is not enabled on the server; drawing a vector image instead.',copy:'Copy',copied:'Copied',del:'Delete',thinking:'Thinking',
 hello:'What can I help with today?',
 s1:'Write a weekly study plan to learn Python',s2:'Explain RAM vs storage simply',s3:'Translate to Persian: Good morning, how are you?',s4:'Suggest a small low-budget business idea',
 untitled:'Untitled chat',
@@ -427,7 +427,7 @@ function msgEl(m,i,chat){const w=document.createElement('div');w.className='msg 
  w.append(b);
  if(m.role==='assistant'&&m.content&&!busy){const a=document.createElement('div');a.className='acts';
   const mk=(l,f)=>{const x=document.createElement('button');x.className='btn sm';x.textContent=l;x.onclick=f;a.append(x)};
-  mk(t('copy'),()=>copyText(m.content));
+  mk(t('copy'),()=>copyText(m.content));mk('PDF',()=>exportPDF(chat.title||'',m.content));
   if(i===chat.msgs.length-1)mk(t('regen'),()=>{chat.msgs.pop();save();respond(chat)});
   mk(t('del'),()=>{chat.msgs.splice(i,1);save();renderMsgs()});w.append(a)}
  return w}
@@ -453,6 +453,68 @@ $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.i
 $('#input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(160,e.target.scrollHeight)+'px'});
 $('#mic').onclick=()=>{if(!dict)return;if(dict.active())dict.stop().catch(()=>{});else dict.start().catch(()=>{})};
 
+
+/* ---------- real image generation (via the proxy) + PDF export ---------- */
+const RASTER={photo:'photorealistic photo, DSLR, natural lighting, highly detailed, sharp focus',cinema:'cinematic film still, dramatic lighting, 35mm, shallow depth of field',anime:'anime style, high quality studio illustration, vibrant colors, clean lineart, detailed',cartoon:'cartoon illustration, bold colors, clean shapes','3d':'3d render, soft lighting, high detail',fantasy:'fantasy art, epic, highly detailed, dramatic light',portrait:'portrait photo, 85mm lens, soft light, detailed skin',product:'product photography, studio lighting, clean background',arch:'architectural visualization, photorealistic, golden hour',interior:'interior design photo, photorealistic, natural light',game:'game character concept art, detailed, full body',concept:'concept art, detailed matte painting',mini:'minimalist flat vector illustration, simple shapes',logo:'simple logo design, vector, flat, white background',poster:'poster artwork, bold composition, no text'};
+const RSIZE={'1:1':[1024,1024],'16:9':[1024,576],'9:16':[576,1024],'4:3':[1024,768]};
+let rasterDown=false;
+const imgApi=()=>PROXY()?PROXY().replace(/\/v1$/,'')+'/v1/images':'';
+const rasterOK=()=>STANDALONE&&!!imgApi()&&!!(window.NOVA_CONFIG&&window.NOVA_CONFIG.images)&&!rasterDown;
+async function rasterGen(prompt,ratio,styleKey,neg,signal){
+ let en=prompt;
+ try{const r=await sample('Rewrite this idea as one detailed English prompt for an AI image generator (max 55 words): subject, setting, lighting, composition. Do not add text in the image. Output only the prompt.\n\nIdea: '+prompt,{signal,cache:false});if(r.text&&r.text.trim())en=r.text.trim().replace(/^["“]|["”]$/g,'')}catch(e){if(e&&e.code==='cancelled')throw e}
+ const [w,h]=RSIZE[ratio]||RSIZE['1:1'];
+ let res;try{res=await raceAbort(fetch(imgApi(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:en+', '+(RASTER[styleKey]||''),negative:neg||'',width:w,height:h}),signal}),signal)}
+ catch(e){if(e&&e.name==='AbortError')throw{code:'cancelled'};throw{code:'network'}}
+ if(res.status===404||res.status===501){rasterDown=true;throw{code:'noimg'}}
+ if(!res.ok){let m='';try{m=(await res.text()).slice(0,200)}catch(e){}lastErr=res.status+' '+m;throw{code:'provider'}}
+ let j;try{j=await res.json()}catch(e){throw{code:'provider'}}
+ if(!j||!j.image||!String(j.image).startsWith('data:image/'))throw{code:'provider'};
+ return j.image}
+function dataUrlBlob(u){const m=/^data:([^;]+);base64,(.*)$/.exec(u);const b=atob(m[2]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:m[1]})}
+const latin=s=>{const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i)&255;return a};
+/* minimal PDF writer: one JPEG per page */
+function buildPDF(pages){const parts=[];let len=0;const offs=[];const put=x=>{const a=typeof x==='string'?latin(x):x;parts.push(a);len+=a.length};
+ const n=pages.length,obj=i=>{offs[i]=len;put(i+' 0 obj\n')};
+ put('%PDF-1.4\n');obj(1);put('<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+ obj(2);put('<</Type/Pages/Count '+n+'/Kids['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>\nendobj\n');
+ pages.forEach((pg,i)=>{const a=3+i*3,pw=pg.pw,ph=pg.ph;
+  obj(a);put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+pw+' '+ph+']/Resources<</XObject<</Im0 '+(a+2)+' 0 R>>>>/Contents '+(a+1)+' 0 R>>\nendobj\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';obj(a+1);put('<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream\nendobj\n');
+  obj(a+2);put('<</Type/XObject/Subtype/Image/Width '+pg.w+'/Height '+pg.h+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+pg.bytes.length+'>>\nstream\n');put(pg.bytes);put('\nendstream\nendobj\n')});
+ const xr=len,tot=3+n*3;put('xref\n0 '+tot+'\n0000000000 65535 f \n');for(let i=1;i<tot;i++)put(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+ put('trailer\n<</Size '+tot+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF');
+ const out=new Uint8Array(len);let o=0;parts.forEach(a=>{out.set(a,o);o+=a.length});return new Blob([out],{type:'application/pdf'})}
+const canvasJpeg=cv=>{const u=cv.toDataURL('image/jpeg',.92),b=atob(u.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+async function textToPDF(title,src){
+ try{await document.fonts.load('400 30px Vazirmatn');await document.fonts.load('700 30px Vazirmatn')}catch(e){}
+ const W=1240,H=1754,M=110,FAM='Vazirmatn, "Noto Sans Arabic", sans-serif',pages=[];let cv,ctx,y;
+ const rtlOf=s=>{const a=(s.match(/[\u0600-\u06FF]/g)||[]).length,l=(s.match(/[A-Za-z]/g)||[]).length;return a>=l&&a>0};
+ const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#111';y=M;pages.push(cv)};
+ newPage();
+ const line=(txt,size,bold,rtl,mono,indent)=>{ctx.font=(bold?'700 ':'400 ')+size+'px '+(mono?'monospace':FAM);ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';
+  const x0=rtl?W-M-(indent||0):M+(indent||0),maxW=W-2*M-(indent||0),words=txt.split(/\s+/).filter(Boolean),lh=Math.round(size*1.75);let cur='';
+  const flush=s=>{if(y+lh>H-M)newPage();ctx.font=(bold?'700 ':'400 ')+size+'px '+(mono?'monospace':FAM);ctx.direction=rtl?'rtl':'ltr';ctx.textAlign=rtl?'right':'left';ctx.fillStyle='#111';ctx.fillText(s,x0,y+size);y+=lh};
+  if(!words.length){y+=Math.round(size*.7);return}
+  for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){flush(cur);cur=w}else cur=t}
+  if(cur)flush(cur)};
+ if(title){line(title,46,true,rtlOf(title),false,0);y+=14}
+ let code=false;
+ String(src).split('\n').forEach(raw=>{
+  if(/^```/.test(raw.trim())){code=!code;y+=8;return}
+  if(code){line(raw.replace(/\t/g,'  ')||' ',24,false,false,true,0);return}
+  let s=raw.replace(/\*\*(.+?)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
+  const hd=/^(#{1,4})\s+(.*)$/.exec(s);if(hd){y+=10;line(hd[2],hd[1].length===1?42:hd[1].length===2?36:32,true,rtlOf(hd[2]),false,0);return}
+  const bl=/^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(s);if(bl){const r=rtlOf(bl[2]);line((/\d/.test(bl[1])?bl[1]:'•')+' '+bl[2],30,false,r,false,24);return}
+  if(/^---+$/.test(s.trim())){y+=14;return}
+  line(s,30,false,rtlOf(s),false,0)});
+ return buildPDF(pages.map(c=>({bytes:canvasJpeg(c),w:W,h:H,pw:595,ph:842})))}
+async function imagesToPDF(urls){const pages=[];
+ for(const u of urls){const im=await loadImg(u);const w=im.naturalWidth||1024,h=im.naturalHeight||1024,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);const sc=595/Math.max(w,h);pages.push({bytes:canvasJpeg(c),w,h,pw:Math.round(w*sc),ph:Math.round(h*sc)})}
+ return buildPDF(pages)}
+async function exportPDF(title,text){try{toast(t('making'));const b=await textToPDF(title,text);await dl('nova-'+Date.now().toString(36)+'.pdf',b)}catch(e){toast(t('dl_fail'))}}
+async function imgPDF(im){try{const u=im.url||svgUrl(sized(im.svg,...(AR[im.ratio]||[1024,1024])));toast(t('making'));await dl('nova-'+im.id+'.pdf',await imagesToPDF([u]))}catch(e){toast(t('dl_fail'))}}
+
 /* ---------- image studio ---------- */
 const AR={'1:1':[1024,1024],'16:9':[1280,720],'9:16':[720,1280],'4:3':[1200,900]};
 function cleanSVG(raw){const m=raw.match(/<svg[\s\S]*<\/svg>/i);if(!m)return null;
@@ -466,16 +528,19 @@ let ictl=null;
 function initImageForm(){const sel=$('#istyle');if(sel.options.length)return;STYLES.forEach(([k,fa,en])=>{const o=document.createElement('option');o.value=k;o.textContent=fa;sel.append(o)})}
 function renderGal(){initImageForm();const g=$('#gal');g.innerHTML='';
  if(!S.imgs.length){const p=document.createElement('div');p.className='ph';p.style.gridColumn='1/-1';p.textContent=t('no_imgs');g.append(p);return}
- S.imgs.forEach(im=>{const d=document.createElement('div');d.className='gi';const i=document.createElement('img');i.alt=im.prompt;i.src=svgUrl(im.svg);
+ S.imgs.forEach(im=>{const d=document.createElement('div');d.className='gi';const i=document.createElement('img');i.alt=im.prompt;i.src=im.url||svgUrl(im.svg);
   const m=document.createElement('div');m.className='meta';const p=document.createElement('p');p.textContent=im.prompt;const r=document.createElement('div');r.className='row';
   const mk=(l,f)=>{const b=document.createElement('button');b.className='btn sm';b.textContent=l;b.onclick=f;r.append(b)};
-  mk(t('dl_svg'),()=>dl('nova-'+im.id+'.svg',im.svg));mk(t('dl_png'),()=>toPNG(im));mk(t('use_prompt'),()=>{$('#ip').value=im.prompt});
+  if(im.url){mk('JPG/PNG',()=>dl('nova-'+im.id+'.'+(im.url.startsWith('data:image/png')?'png':'jpg'),dataUrlBlob(im.url)))}else{mk(t('dl_svg'),()=>dl('nova-'+im.id+'.svg',im.svg));mk(t('dl_png'),()=>toPNG(im))}mk('PDF',()=>imgPDF(im));mk(t('use_prompt'),()=>{$('#ip').value=im.prompt});
   mk('×',()=>{S.imgs=S.imgs.filter(z=>z.id!==im.id);save();renderGal()});
   m.append(p,r);d.append(i,m);g.append(d)})}
 function toPNG(im){const [w,h]=AR[im.ratio]||[1024,1024];const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>b?dl('nova-'+im.id+'.png',b):toast(t('dl_fail')),'image/png')};img.onerror=()=>toast(t('dl_fail'));img.src=svgUrl(im.svg)}
+const raster1=(p,ratio,sk,neg,sig)=>rasterGen(p,ratio,sk,neg,sig);
+function trimImgs(){let r=0;S.imgs=S.imgs.filter(i=>{if(i.url){r++;return r<=8}return true}).slice(0,24)}
 async function genImages(){if(!needAI())return;const p=$('#ip').value.trim();if(!p)return;const ratio=$('#iratio').value,style=STYLES.find(s=>s[0]===$('#istyle').value),n=+$('#icount').value,neg=$('#ineg').value.trim();const [w,h]=AR[ratio];const iopt=await imgOpts(iatt.imgs());const ref=!!iopt.images;
  $('#igen').disabled=true;$('#istop').hidden=false;$('#istat').textContent=t('making');ictl=new AbortController();let fail=false;
  const one=async k=>{const q=`You are an expert SVG illustrator. Create ONE finished, self-contained SVG illustration.${ref?' A reference image is attached: use it as the basis (keep its subject and composition) and apply the instructions below as edits to it.':''}\nSubject: ${p}\nStyle: ${style[2]}\nNot wanted: ${neg||'none'}\nCanvas: viewBox="0 0 ${w} ${h}" (aspect ratio ${ratio}).\nRules: output ONLY the <svg> element (no markdown, no explanation). No scripts, no external links, no <image>, no foreignObject. Use layered shapes, gradients, lighting and a strong composition so it looks polished. Avoid text unless the subject needs it.${n>1?` This is variation ${k+1} of ${n}: make it clearly different.`:''}`;
+  if(rasterOK()&&!ref){try{const u=await raster1(p,ratio,style[0],neg,ictl.signal);S.imgs.unshift({id:uid(),url:u,prompt:p,style:style[1],ratio,ts:Date.now()});trimImgs();save();renderGal();return}catch(e){if(e&&e.code==='cancelled')return;if(e&&e.code==='noimg')toast(t('noimg'));else{fail=true;toast(errMsg(e&&e.code));return}}}
   try{const {text}=await sample(q,{signal:ictl.signal,cache:false,...iopt});const s=cleanSVG(text);if(!s){fail=true;return}S.imgs.unshift({id:uid(),svg:s,prompt:p,style:style[1],ratio,ts:Date.now()});S.imgs=S.imgs.slice(0,24);save();renderGal()}
   catch(e){if(e&&e.code!=='cancelled'){fail=true;toast(errMsg(e.code))}}};
  await Promise.all(Array.from({length:n},(_,k)=>one(k)));
@@ -512,7 +577,7 @@ function renderProject(box,p){
   const mk=(l,fn,cls)=>{const b=document.createElement('button');b.className='btn sm '+(cls||'');b.style.flex='none';b.textContent=l;b.onclick=fn;bar.append(b)};
   mk(t('code'),()=>{ptab='code';renderProjects()},ptab==='code'?'pri':'');
   if(p.files.find(x=>x.path==='index.html'))mk(t('preview'),()=>{ptab='pv';renderProjects()},ptab==='pv'?'pri':'');
-  mk(t('copy'),()=>copyText(f.content));mk(t('zip'),()=>zipProject(p));fc.append(bar);
+  mk(t('copy'),()=>copyText(f.content));mk('PDF',()=>exportPDF(f.path,'```\n'+f.content+'\n```'));mk(t('zip'),()=>zipProject(p));fc.append(bar);
   if(ptab==='pv'&&p.files.find(x=>x.path==='index.html')){const fr=document.createElement('iframe');fr.className='pv';fr.setAttribute('sandbox','allow-scripts');fr.srcdoc=p.files.find(x=>x.path==='index.html').content;fc.append(fr)}
   else{const c=document.createElement('div');c.className='code';c.innerHTML=`<div class="codebar"><span>${esc(f.path)}</span><button data-copy>${esc(t('copy'))}</button></div><pre><code></code></pre>`;$('code',c).textContent=f.content;fc.append(c)}}
  box.append(fc);
@@ -550,7 +615,7 @@ function renderTools(){const box=$('#tbody');box.innerHTML='';
   const f=document.createElement('div');f.className='card panel';f.style.maxWidth='760px';f.style.marginBottom='12px';
   let sel='';if(T.opt){const arr=T.opt.o();sel=`<label class="f"><span>${esc(T.id==='translate'?(S.ui==='fa'?'زبان مقصد':'Target language'):(S.ui==='fa'?'گزینه':'Option'))}</span><select id="topt">${arr.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>`}
   f.innerHTML=`<p class="sub">${esc(T['d'+S.ui])}</p><label class="f"><span>${esc(t('input'))}</span><textarea id="tin" rows="6"></textarea></label>${sel}<div id="tatt"></div><div class="row"><button class="btn pri" id="trun" style="flex:none">${esc(t('run'))}</button><button class="btn danger" id="tstop" style="flex:none" hidden>${esc(t('stop'))}</button></div>`;box.append(f);
-  const tatt=attach($('#tatt',f),{});const out=document.createElement('div');out.className='card out';out.style.maxWidth='760px';out.hidden=true;const ob=document.createElement('div');ob.className='bubble';out.append(ob);const oc=document.createElement('div');oc.className='row';oc.style.marginTop='8px';const cb=document.createElement('button');cb.className='btn sm';cb.style.flex='none';cb.textContent=t('copy');oc.append(cb);out.append(oc);box.append(out);let last='';cb.onclick=()=>copyText(last);
+  const tatt=attach($('#tatt',f),{});const out=document.createElement('div');out.className='card out';out.style.maxWidth='760px';out.hidden=true;const ob=document.createElement('div');ob.className='bubble';out.append(ob);const oc=document.createElement('div');oc.className='row';oc.style.marginTop='8px';const cb=document.createElement('button');cb.className='btn sm';cb.style.flex='none';cb.textContent=t('copy');oc.append(cb);const pb2=document.createElement('button');pb2.className='btn sm';pb2.style.flex='none';pb2.textContent='PDF';pb2.onclick=()=>last&&exportPDF('',last);oc.append(pb2);out.append(oc);box.append(out);let last='';cb.onclick=()=>copyText(last);
   $('#trun',f).onclick=async()=>{const tx=tatt.txt();const x=($('#tin',f).value.trim()+(tx?'\n\n'+tx:'')).trim();if(!x&&!T.local&&!tatt.items.length)return;const o=$('#topt',f)?.value;out.hidden=false;
    if(T.local){last=T.local(x);ob.innerHTML=md(last);return}
    if(!needAI())return;const tio=await imgOpts(tatt.imgs());$('#trun',f).disabled=true;$('#tstop',f).hidden=false;ob.innerHTML=`<span class="dots">${esc(t('thinking'))}</span>`;tctl=new AbortController();
@@ -612,7 +677,7 @@ function sized(svg,w,h){const m=svg.match(/viewBox="\s*[\d.-]+[\s,]+[\d.-]+[\s,]
 async function pool(arr,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length){const k=i++;await fn(arr[k],k)}}))}
 function recorder(cv,tracks){const stream=cv.captureStream(30);(tracks||[]).forEach(tr=>stream.addTrack(tr));
  const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];const mt=types.find(x=>window.MediaRecorder&&MediaRecorder.isTypeSupported(x));
- const rec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:4000000}:{});const chunks=[];
+ const rec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:8000000}:{});const chunks=[];
  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  const done=new Promise(r=>{rec.onstop=()=>r(new Blob(chunks,{type:rec.mimeType||'video/webm'}))});rec.start(250);
  return{rec,done,ext:(rec.mimeType||'').includes('mp4')?'mp4':'webm'}}
@@ -664,13 +729,14 @@ async function t2v(){const topic=($('#vtopic')||{}).value;if(!topic||!topic.trim
   V.slides=sb.slice(0,n).map(x=>({id:uid(),text:String((x&&x.caption)||'').slice(0,120),visual:String((x&&x.visual)||''),dur:V.sec,url:null}));renderSlideList();
   let done=0;
   await pool(V.slides,2,async s=>{const q=`You are an expert SVG illustrator. Create ONE finished, self-contained SVG illustration.\nSubject: ${s.visual}\nStyle: ${style[2]}\nCanvas: viewBox="0 0 ${w} ${h}".\nRules: output ONLY the <svg> element. No scripts, no external links, no <image>, no foreignObject. Layered shapes, gradients, lighting, strong composition. No text.`;
-   const {text}=await sample(q,{signal:c.signal,cache:false});const svg=cleanSVG(text);if(svg){s.url=svgUrl(sized(svg,w,h))}done++;const e=$('#vst');if(e)e.textContent=t('v_prog')+'… ('+done+'/'+V.slides.length+')';renderSlideList()});
+   let ok=false;if(rasterOK()){try{s.url=await rasterGen(s.visual,V.ar==='16:9'?'16:9':V.ar==='9:16'?'9:16':'1:1',style[0],'',c.signal);ok=true}catch(e){if(e&&e.code==='cancelled')throw e}}
+   if(!ok){const {text}=await sample(q,{signal:c.signal,cache:false});const svg=cleanSVG(text);if(svg){s.url=svgUrl(sized(svg,w,h))}}done++;const e=$('#vst');if(e)e.textContent=t('v_prog')+'… ('+done+'/'+V.slides.length+')';renderSlideList()});
  }catch(e){if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code))}
  vstop=null;vbusy(false);const e=$('#vst');if(e)e.textContent='';renderSlideList()}
 function panelImgs(L){
  L.innerHTML=`<div class="row"><label class="btn" style="flex:none;cursor:pointer">${esc(t('vadd'))}<input type="file" id="vfi" accept="image/*" multiple hidden></label><button class="btn" id="vg" style="flex:none">${esc(t('vgal'))}</button><button class="btn vact" id="vcp" style="flex:none">${esc(t('vcap'))}</button></div>`;
  $('#vfi',L).onchange=e=>{[...e.target.files].forEach(f=>{if(f.type.startsWith('image/'))V.slides.push({id:uid(),text:'',dur:V.sec,url:URL.createObjectURL(f),blob:f})});e.target.value='';renderSlideList()};
- $('#vg',L).onclick=()=>{S.imgs.slice(0,6).reverse().forEach(im=>{const [w,h]=AR[im.ratio]||[1024,1024];V.slides.push({id:uid(),text:'',dur:V.sec,url:svgUrl(sized(im.svg,w,h))})});renderSlideList()};
+ $('#vg',L).onclick=()=>{S.imgs.slice(0,6).reverse().forEach(im=>{const [w,h]=AR[im.ratio]||[1024,1024];V.slides.push({id:uid(),text:'',dur:V.sec,url:im.url||svgUrl(sized(im.svg,w,h))})});renderSlideList()};
  $('#vcp',L).onclick=aiCaptions;slideBlock(L)}
 async function aiCaptions(){if(!needAI()||V.busy)return;const withB=V.slides.filter(s=>s.blob);if(!withB.length){toast(t('v_noimg'));return}
  const io=await imgOpts(withB.map(s=>s.blob));if(!io.images)return;const use=withB.slice(0,io.images.length),lang=RL[S.resp==='auto'?'fa':S.resp];
@@ -709,7 +775,7 @@ function mp4Mux(samples,desc,w,h,fps){
  let tot=0;samples.forEach(s=>tot+=s.data.length);
  return cat([ftyp,m1,P(u32(tot+8)),te.encode('mdat'),...samples.map(s=>s.data)])}
 async function pickAvc(w,h){if(!window.VideoEncoder||!window.VideoFrame)return null;
- for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){try{const c={codec,width:w,height:h,bitrate:5e6,framerate:30,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
+ for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){try{const c={codec,width:w,height:h,bitrate:12e6,framerate:30,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
 async function encodeMp4(cv,draw,total,cfg,onP){const fps=30,n=Math.ceil(total*fps),samples=[];let desc=null,err=null,stop=false;
  const enc=new VideoEncoder({output:(ch,meta)=>{const d=new Uint8Array(ch.byteLength);ch.copyTo(d);samples.push({data:d,key:ch.type==='key'});const x=meta&&meta.decoderConfig&&meta.decoderConfig.description;if(x&&!desc)desc=ArrayBuffer.isView(x)?new Uint8Array(x.buffer,x.byteOffset,x.byteLength).slice():new Uint8Array(x).slice()},error:e=>{err=e}});
  enc.configure(cfg);vstop=()=>{stop=true};
