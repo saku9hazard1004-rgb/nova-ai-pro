@@ -686,7 +686,11 @@ function caption(ctx,text,w,h,a,pos){const fs=Math.round(Math.max(22,h*.042));ct
  const lines=wrapText(ctx,text,w*.84),lh=fs*1.5,bh=lines.length*lh+fs*.8;const y0=pos==='top'?h*.05:pos==='center'?(h-bh)/2:h-bh-h*.05;
  ctx.globalAlpha=.6*a;ctx.fillStyle='#000';ctx.beginPath();if(ctx.roundRect)ctx.roundRect(w*.06,y0,w*.88,bh,fs*.5);else ctx.rect(w*.06,y0,w*.88,bh);ctx.fill();
  ctx.globalAlpha=a;ctx.fillStyle='#fff';lines.forEach((l,k)=>ctx.fillText(l,w/2,y0+fs*.4+lh*(k+.5)));ctx.globalAlpha=1}
-function cover(ctx,im,w,h,p,kb){const z=kb?1+.1*p:1,iw=im.naturalWidth||w,ih=im.naturalHeight||h,sc=Math.max(w/iw,h/ih)*z,dw=iw*sc,dh=ih*sc;ctx.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh)}
+const KBDIR=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]];
+const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function cover(ctx,im,w,h,p,kb,idx){const z=kb?1.06+.16*p:1,iw=im.naturalWidth||w,ih=im.naturalHeight||h,sc=Math.max(w/iw,h/ih)*z,dw=iw*sc,dh=ih*sc,d=KBDIR[(idx||0)%KBDIR.length];
+ const ox=kb?-d[0]*(dw-w)/2*.8*(p*2-1):0,oy=kb?-d[1]*(dh-h)/2*.8*(p*2-1):0;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,(w-dw)/2+ox,(h-dh)/2+oy,dw,dh)}
 function vbusy(b){V.busy=b;$$('.vstopb').forEach(x=>x.hidden=!b);$$('.vact').forEach(x=>x.disabled=b)}
 function paintOut(){const o=$('#vout');if(!o)return;o.innerHTML='';if(!V.out)return;
  if(!V.out.url)V.out.url=URL.createObjectURL(V.out.blob);
@@ -775,13 +779,13 @@ function mp4Mux(samples,desc,w,h,fps){
  let tot=0;samples.forEach(s=>tot+=s.data.length);
  return cat([ftyp,m1,P(u32(tot+8)),te.encode('mdat'),...samples.map(s=>s.data)])}
 async function pickAvc(w,h){if(!window.VideoEncoder||!window.VideoFrame)return null;
- for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){try{const c={codec,width:w,height:h,bitrate:12e6,framerate:30,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
-async function encodeMp4(cv,draw,total,cfg,onP){const fps=30,n=Math.ceil(total*fps),samples=[];let desc=null,err=null,stop=false;
+ for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){try{const c={codec,width:w,height:h,bitrate:14e6,framerate:60,avc:{format:'avc'}};const r=await VideoEncoder.isConfigSupported(c);if(r.supported)return c}catch(e){}}return null}
+async function encodeMp4(cv,draw,total,cfg,onP){const fps=60,n=Math.ceil(total*fps),samples=[];let desc=null,err=null,stop=false;
  const enc=new VideoEncoder({output:(ch,meta)=>{const d=new Uint8Array(ch.byteLength);ch.copyTo(d);samples.push({data:d,key:ch.type==='key'});const x=meta&&meta.decoderConfig&&meta.decoderConfig.description;if(x&&!desc)desc=ArrayBuffer.isView(x)?new Uint8Array(x.buffer,x.byteOffset,x.byteLength).slice():new Uint8Array(x).slice()},error:e=>{err=e}});
  enc.configure(cfg);vstop=()=>{stop=true};
- for(let i=0;i<n;i++){if(stop||err)break;draw(i/fps);const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%60===0});f.close();
+ for(let i=0;i<n;i++){if(stop||err)break;draw(i/fps);const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%120===0});f.close();
   while(enc.encodeQueueSize>6){await new Promise(r=>setTimeout(r,4))}
-  if(i%8===0){onP(i/n);await new Promise(r=>setTimeout(r,0))}}
+  if(i%16===0){onP(i/n);await new Promise(r=>setTimeout(r,0))}}
  if(stop){try{enc.close()}catch(e){}return null}
  await enc.flush();enc.close();if(err||!samples.length||!desc)throw err||new Error('enc');
  return new Blob([mp4Mux(samples,desc,cfg.width,cfg.height,fps)],{type:'video/mp4'})}
@@ -792,10 +796,12 @@ async function renderSlides(){if(V.busy)return;if(!V.slides.length||V.slides.som
   try{await document.fonts.load('700 32px Vazirmatn')}catch(e){}
   for(const s of V.slides){if(!s.im)s.im=await loadImg(s.url)}
   const starts=[];let total=0;V.slides.forEach(s=>{starts.push(total);total+=s.dur});
-  const draw=el=>{let i=0;while(i<V.slides.length-1&&el>=starts[i+1])i++;const s=V.slides[i],loc=el-starts[i],p=Math.min(1,loc/s.dur),F=.6;
+  const FD=Math.min(.9,Math.max(.4,Math.min(...V.slides.map(s=>s.dur))*.3));
+  const draw=el=>{let i=0;while(i<V.slides.length-1&&el>=starts[i+1])i++;const s=V.slides[i],loc=el-starts[i],F=FD,span=s.dur+F;
    ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
-   if(i>0&&loc<F){cover(ctx,V.slides[i-1].im,w,h,1,V.kb);ctx.globalAlpha=loc/F}
-   cover(ctx,s.im,w,h,p,V.kb);ctx.globalAlpha=1;if(s.text)caption(ctx,s.text,w,h,Math.min(1,loc/.4),'bottom')};
+   if(i>0&&loc<F){const pv=V.slides[i-1];cover(ctx,pv.im,w,h,Math.min(1,(pv.dur+loc)/(pv.dur+F)),V.kb,i-1);ctx.globalAlpha=sm(loc/F)}
+   cover(ctx,s.im,w,h,Math.min(1,loc/span),V.kb,i);ctx.globalAlpha=1;
+   if(s.text){const a=Math.min(sm(loc/.5),sm((s.dur-loc)/.35+.0001));if(a>0)caption(ctx,s.text,w,h,a,'bottom')}};
   const cfg=await pickAvc(w,h);
   if(cfg){const blob=await encodeMp4(cv,draw,total,cfg,p=>{const e=$('#vst');if(e)e.textContent=t('v_prog')+'… '+Math.round(p*100)+'%'});if(blob)V.out={blob,ext:'mp4'}}
   else if(window.MediaRecorder){
