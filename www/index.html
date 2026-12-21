@@ -261,7 +261,7 @@ prompt:'توضیح تصویر',img_ph:'مثلاً: ایوان یک مسجد قد
 making:'در حال طراحی تصویر…',no_imgs:'هنوز تصویری نساخته‌ای',dl_svg:'دانلود SVG',dl_png:'دانلود PNG',use_prompt:'استفاده از این توضیح',
 proj_title:'پروژه‌ها',proj_new:'پروژه جدید',proj_empty:'هنوز پروژه‌ای نداری. یک پروژه بساز و از AI بخواه کدش را بنویسد.',pname:'نام پروژه',pdesc:'توضیح کوتاه',pins:'دستورالعمل پروژه (اختیاری)',create:'ساخت',
 back:'بازگشت',files:'فایل‌ها',nofiles:'هنوز فایلی ساخته نشده.',build_ph:'چه چیزی ساخته یا تغییر داده شود؟ مثلاً: یک صفحه‌ی ماشین‌حساب فارسی با طراحی تیره',build:'بساز / ویرایش کن',
-preview:'پیش‌نمایش',vsnd:'صدا: روایت و موسیقی',v_noaudio:'ضبط صدا روی این گوشی پشتیبانی نمی‌شود؛ ویدیو بدون صدا ساخته شد.',v_audio:'ساخت صدا',pfull:'باز کردن تمام‌صفحه',phtml:'دانلود صفحه (HTML)',ptab:'تب جدید',pclose:'بستن',code:'کد',zip:'دانلود ZIP',dup:'کپی پروژه',delp:'حذف پروژه',history_p:'تاریخچه درخواست‌ها',files_n:'فایل',
+preview:'پیش‌نمایش',vsnd:'صدا: روایت و موسیقی',vvoice:'صدای گوینده',v_both:'زن و مرد',v_f:'زن',v_m:'مرد',v_noaudio:'ضبط صدا روی این گوشی پشتیبانی نمی‌شود؛ ویدیو بدون صدا ساخته شد.',v_audio:'ساخت صدا',pfull:'باز کردن تمام‌صفحه',phtml:'دانلود صفحه (HTML)',ptab:'تب جدید',pclose:'بستن',code:'کد',zip:'دانلود ZIP',dup:'کپی پروژه',delp:'حذف پروژه',history_p:'تاریخچه درخواست‌ها',files_n:'فایل',
 tools_title:'ابزارها',run:'اجرا',result:'نتیجه',input:'ورودی',
 ui_lang:'زبان رابط',resp_lang:'زبان پاسخ هوش مصنوعی',theme:'پوسته',th_auto:'خودکار',th_light:'روشن',th_dark:'تیره',
 avail:'آنچه در این نسخه کار می‌کند',need:'آنچه نیاز به بک‌اند دارد',need_note:'این بخش‌ها در یک صفحه‌ی وب تنها ساخته نمی‌شوند و عمداً شبیه‌سازی نشده‌اند:',
@@ -293,7 +293,7 @@ prompt:'Describe the image',img_ph:'e.g. an old mosque iwan at sunset with blue 
 making:'Drawing…',no_imgs:'No images yet',dl_svg:'Download SVG',dl_png:'Download PNG',use_prompt:'Reuse prompt',
 proj_title:'Projects',proj_new:'New project',proj_empty:'No projects yet. Create one and ask AI to write the code.',pname:'Project name',pdesc:'Short description',pins:'Project instructions (optional)',create:'Create',
 back:'Back',files:'Files',nofiles:'No files yet.',build_ph:'What should be built or changed? e.g. a dark-themed calculator page',build:'Build / edit',
-preview:'Preview',vsnd:'Sound: narration and music',v_noaudio:'Audio encoding is not supported on this phone; the video has no sound.',v_audio:'Building audio',pfull:'Open fullscreen',phtml:'Download page (HTML)',ptab:'New tab',pclose:'Close',code:'Code',zip:'Download ZIP',dup:'Duplicate',delp:'Delete project',history_p:'Request history',files_n:'files',
+preview:'Preview',vsnd:'Sound: narration and music',vvoice:'Narrator voice',v_both:'Woman and man',v_f:'Woman',v_m:'Man',v_noaudio:'Audio encoding is not supported on this phone; the video has no sound.',v_audio:'Building audio',pfull:'Open fullscreen',phtml:'Download page (HTML)',ptab:'New tab',pclose:'Close',code:'Code',zip:'Download ZIP',dup:'Duplicate',delp:'Delete project',history_p:'Request history',files_n:'files',
 tools_title:'Tools',run:'Run',result:'Result',input:'Input',
 ui_lang:'Interface language',resp_lang:'AI response language',theme:'Theme',th_auto:'Auto',th_light:'Light',th_dark:'Dark',
 avail:'What works in this version',need:'What needs a backend',need_note:'These cannot be built honestly inside a single web page, so they are not faked:',
@@ -691,7 +691,7 @@ const iatt=attach($('#iatt'),{multiple:false,text:false});
 
 /* ---------- video studio ---------- */
 const VAR={'16:9':[1280,720],'9:16':[720,1280],'1:1':[1024,1024]};
-const V={mode:'text',slides:[],ar:'16:9',sec:4,kb:true,snd:true,busy:false,out:null};
+const V={mode:'text',slides:[],ar:'16:9',sec:4,kb:true,snd:true,voice:'both',busy:false,out:null};
 const E={url:null,dur:0,start:0,end:0,speed:1,filter:'none',cap:'',cpos:'bottom',cfrom:0,cto:0,fade:true};
 const A={file:null,md:''};
 const FILT={none:'none',bw:'grayscale(1)',sepia:'sepia(.85)',warm:'sepia(.3) saturate(1.3) hue-rotate(-10deg)',cool:'saturate(1.1) hue-rotate(15deg) brightness(1.03)',vivid:'saturate(1.6) contrast(1.1)',dim:'brightness(.75) contrast(1.1)'};
@@ -733,6 +733,7 @@ function slideBlock(L,simple){
  $('#var',s).value=V.ar;$('#vsec',s).value=V.sec;$('#var',s).onchange=e=>{V.ar=e.target.value};$('#vsec',s).onchange=e=>{V.sec=Math.max(2,Math.min(10,+e.target.value||4));V.slides.forEach(x=>x.dur=V.sec);renderSlideList()};
  const k=document.createElement('label');k.className='f';k.style.cssText='flex-direction:row;align-items:center';k.innerHTML=`<input type="checkbox" id="vkb" style="width:auto"> ${esc(t('vkb'))}`;L.append(k);$('#vkb',k).checked=V.kb;$('#vkb',k).onchange=e=>{V.kb=e.target.checked};
  const k2=document.createElement('label');k2.className='f';k2.style.cssText='flex-direction:row;align-items:center';k2.innerHTML=`<input type="checkbox" id="vsnd" style="width:auto"> ${esc(t('vsnd'))}`;L.append(k2);$('#vsnd',k2).checked=V.snd;$('#vsnd',k2).onchange=e=>{V.snd=e.target.checked};
+ const k3=document.createElement('label');k3.className='f';k3.innerHTML=`<span>${esc(t('vvoice'))}</span><select id="vvoice"><option value="both">${esc(t('v_both'))}</option><option value="f">${esc(t('v_f'))}</option><option value="m">${esc(t('v_m'))}</option></select>`;L.append(k3);$('#vvoice',k3).value=V.voice;$('#vvoice',k3).onchange=e=>{V.voice=e.target.value};
  if(simple)return;const sl=document.createElement('div');sl.id='slist';L.append(sl);
  const r=document.createElement('div');r.className='row';r.innerHTML=`<button class="btn pri vact" id="vr" style="flex:none">${esc(t('vrender'))}</button><button class="btn danger vstopb" id="vs" style="flex:none" hidden>${esc(t('stop'))}</button>`;L.append(r);
  $('#vr',r).onclick=renderSlides;$('#vs',r).onclick=()=>vstop&&vstop();renderSlideList()}
@@ -754,9 +755,9 @@ async function t2v(){let okAll=false;const topic=($('#vtopic')||{}).value;if(!to
  const n=+$('#vn').value,style=STYLES.find(s=>s[0]===$('#vstyle').value),lang=RL[S.resp==='auto'?'fa':S.resp],st=$('#vst');const [w,h]=VAR[V.ar];
  vbusy(true);const c=new AbortController();vstop=()=>c.abort();
  try{st.textContent=t('v_prog')+'… (1)';
-  const sb=await sample.json(`Plan a short video of exactly ${n} scenes about: ${topic}\nReturn ONLY a JSON array of ${n} objects like {"caption":"...","visual":"...","narration":"..."}. caption: one short on-screen line in ${lang} (max 12 words). narration: what a narrator says over this scene, 1-2 complete spoken sentences in ${lang} (max 30 words, no emojis or symbols). visual: an English description of one clear illustration for that scene (subject, setting, colors, mood).`,{signal:c.signal,cache:false});
+  const sb=await sample.json(`Plan a short video of exactly ${n} scenes about: ${topic}\nReturn ONLY a JSON array of ${n} objects like {"caption":"...","visual":"...","narration":"...","voice":"female"}. caption: one short on-screen line in ${lang} (max 12 words). narration: what a narrator says over this scene, 1-2 complete spoken sentences in ${lang} (max 30 words, no emojis or symbols). voice: "female" or "male", whichever suits who is speaking in that scene (use both voices naturally across the video, like a conversation or alternating narrators). visual: an English description of one clear illustration for that scene (subject, setting, colors, mood).`,{signal:c.signal,cache:false});
   if(!Array.isArray(sb)||!sb.length)throw{code:'invalid_json'};
-  V.slides=sb.slice(0,n).map(x=>({id:uid(),text:String((x&&x.caption)||'').slice(0,120),visual:String((x&&x.visual)||''),say:String((x&&x.narration)||'').slice(0,300),dur:V.sec,url:null}));renderSlideList();
+  V.slides=sb.slice(0,n).map(x=>({id:uid(),text:String((x&&x.caption)||'').slice(0,120),visual:String((x&&x.visual)||''),say:String((x&&x.narration)||'').slice(0,300),voice:/^m/i.test(String((x&&x.voice)||''))?'m':'f',dur:V.sec,url:null}));renderSlideList();
   let done=0;
   await pool(V.slides,2,async s=>{const q=`You are an expert SVG illustrator. Create ONE finished, self-contained SVG illustration.\nSubject: ${s.visual}\nStyle: ${style[2]}\nCanvas: viewBox="0 0 ${w} ${h}".\nRules: output ONLY the <svg> element. No scripts, no external links, no <image>, no foreignObject. Layered shapes, gradients, lighting, strong composition. No text.`;
    let ok=false;if(rasterOK()){try{s.url=await rasterGen(s.visual,V.ar==='16:9'?'16:9':V.ar==='9:16'?'9:16':'1:1',style[0],'',c.signal);ok=true}catch(e){if(e&&e.code==='cancelled')throw e}}
@@ -816,7 +817,7 @@ async function buildAudio(starts,total,clips){const SR=48000,oc=new OfflineAudio
  const mus=oc.createGain();mus.gain.value=.11;mus.connect(master);
  const ch=[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,207.7,246.9]],seg=4;
  for(let t0=0,k=0;t0<total;t0+=seg,k++){ch[k%4].forEach((f,j)=>{const o=oc.createOscillator(),g=oc.createGain();o.type=j===0?'sine':'triangle';o.frequency.value=f*(j===0?.5:1);o.detune.value=(j-1)*4;o.connect(g);g.connect(mus);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.33,t0+1.2);g.gain.setValueAtTime(.33,t0+seg-.5);g.gain.linearRampToValueAtTime(0,t0+seg+1.2);o.start(t0);o.stop(t0+seg+1.3)})}
- clips.forEach((parts,i)=>{if(!parts||!parts.length)return;let t=starts[i]+.5;const t0=t;parts.forEach(b=>{const s=oc.createBufferSource(),g=oc.createGain();s.buffer=b;g.gain.value=1.2;s.connect(g);g.connect(master);s.start(t);t+=b.duration+.12});mus.gain.setTargetAtTime(.045,t0-.1,.15);mus.gain.setTargetAtTime(.11,t+.1,.4)});
+ clips.forEach((c,i)=>{if(!c||!(c.parts||c).length)return;const parts=c.parts||c,rate=c.rate||1;let t=starts[i]+.5;const t0=t;parts.forEach(b=>{const s=oc.createBufferSource(),g=oc.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=1.2;s.connect(g);g.connect(master);s.start(t);t+=b.duration/rate+.12});mus.gain.setTargetAtTime(.045,t0-.1,.15);mus.gain.setTargetAtTime(.11,t+.1,.4)});
  return oc.startRendering()}
 async function encodeAac(buf){if(!window.AudioEncoder||!window.AudioData)return null;
  const cfg={codec:'mp4a.40.2',sampleRate:buf.sampleRate,numberOfChannels:buf.numberOfChannels,bitrate:128000};
@@ -849,7 +850,7 @@ async function renderSlides(skipQ){if(V.busy)return;if(!V.slides.length||V.slide
   for(const s of V.slides){if(!s.im)s.im=await loadImg(s.url)}
   let clips=[];
   if(V.snd&&PROXY()&&window.AudioEncoder&&window.OfflineAudioContext){if(st)st.textContent=t('v_audio')+'…';const ac=new (window.AudioContext||window.webkitAudioContext)();
-   for(const s of V.slides){const tx=(s.say||s.text||'').trim();if(!tx){clips.push(null);continue}const parts=await ttsParts(tx,ac);clips.push(parts);const d=parts.reduce((a,b)=>a+b.duration+.12,0)+1;if(d>s.dur)s.dur=Math.min(20,Math.ceil(d*10)/10)}
+   for(const s of V.slides){const tx=(s.say||s.text||'').trim();if(!tx){clips.push(null);continue}const parts=await ttsParts(tx,ac),vi=V.slides.indexOf(s),vo=V.voice==='both'?(s.voice||(vi%2?'m':'f')):V.voice,rate=vo==='m'?.84:1.06;clips.push({parts,rate});const d=parts.reduce((a,b)=>a+b.duration/rate+.12,0)+1;if(d>s.dur)s.dur=Math.min(20,Math.ceil(d*10)/10)}
    try{ac.close()}catch(e){}}
   const starts=[];let total=0;V.slides.forEach(s=>{starts.push(total);total+=s.dur});
   const FD=Math.min(.9,Math.max(.4,Math.min(...V.slides.map(s=>s.dur))*.3));
