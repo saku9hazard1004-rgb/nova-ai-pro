@@ -1,7 +1,7 @@
 const C = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Nova-Id, X-Nova-Kind', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const B = 'https://api.groq.com/openai/v1/';
 const hits = new Map();
-const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40, tts: 600, pub: 6, apk: 3 };
+const LIM = { chat: 2000, img: 9, vid: 5, vimg: 40, tts: 600, pub: 6, apk: 3, stt: 60 };
 const mem = new Map();
 const day = () => new Date(Date.now() + 12600000).toISOString().slice(0, 10);
 const who = req => (req.headers.get('X-Nova-Id') || '').replace(/[^\w-]/g, '').slice(0, 64) || 'ip' + (req.headers.get('CF-Connecting-IP') || 'x');
@@ -137,6 +137,24 @@ async function apkReady(req, env) {
   const r = await gh(env, '/releases/tags/app-' + id);
   return jr({ ready: r.ok });
 }
+async function stt(req, env) {
+  if (!env.AI) return err(501, 'AI binding missing');
+  const id = who(req);
+  if (!(await qok(env, id, 'stt'))) return err(429, 'limit:stt');
+  let j;
+  try { j = await req.json(); } catch (e) { return err(400, 'bad json'); }
+  const a = String(j.audio || '');
+  if (a.length < 2000 || a.length > 9000000) return err(400, 'bad size');
+  const lang = String(j.lang || '').replace(/[^a-z]/g, '').slice(0, 3);
+  const inp = { audio: a, task: 'transcribe', vad_filter: true };
+  if (lang) inp.language = lang;
+  let r;
+  try { r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', inp); } catch (e) { return err(502, 'stt ' + String(e && e.message || e).slice(0, 150)); }
+  await qinc(env, id, 'stt');
+  const segs = (r.segments || []).map(s => ({ s: +(+s.start).toFixed(2), e: +(+s.end).toFixed(2), t: String(s.text || '').trim() })).filter(s => s.t);
+  if (!segs.length && r.text) segs.push({ s: 0, e: 0, t: String(r.text).trim() });
+  return jr({ language: (r.transcription_info && r.transcription_info.language) || '', segments: segs });
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
@@ -147,6 +165,7 @@ export default {
     if (req.method === 'POST' && pth.endsWith('/publish')) return publish(req, env);
     if (req.method === 'GET' && pth.endsWith('/apk')) return apkReady(req, env);
     if (req.method === 'POST' && pth.endsWith('/tts')) return tts(req, env);
+    if (req.method === 'POST' && pth.endsWith('/stt')) return stt(req, env);
     if (req.method === 'POST' && pth.endsWith('/search')) return search(req);
     if (req.method === 'GET' && pth.endsWith('/models')) {
       if (!env.GROQ_API_KEY) return err(500, 'server key not set');
