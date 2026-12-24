@@ -155,10 +155,64 @@ async function stt(req, env) {
   if (!segs.length && r.text) segs.push({ s: 0, e: 0, t: String(r.text).trim() });
   return jr({ language: (r.transcription_info && r.transcription_info.language) || '', segments: segs });
 }
+
+// ---- Google sign-in (optional): the secret stays here, the app only gets a random state and later a public identity ----
+const hx = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+async function hmac(secret, msg) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hx(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
+}
+const jres = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...C, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const authPage = (ok, a, b) => new Response('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:system-ui,sans-serif;background:#0f1115;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div><div style="font-size:56px">' + (ok ? '✅' : '⚠️') + '</div><h2>' + a + '</h2><p style="opacity:.8;line-height:1.8">' + b + '</p></div>', { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'" } });
+const authHits = new Map();
+async function authStart(req, env) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.KV) return err(501, 'login not set up');
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', now = Date.now(), a = (authHits.get(ip) || []).filter(t => now - t < 3600000);
+  if (a.length >= 20) return err(429, 'limit:auth');
+  a.push(now); authHits.set(ip, a); if (authHits.size > 5000) authHits.clear();
+  const state = hx(crypto.getRandomValues(new Uint8Array(16)));
+  await env.KV.put('as:' + state, JSON.stringify({ st: 'wait' }), { expirationTtl: 600 });
+  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  u.searchParams.set('client_id', env.GOOGLE_CLIENT_ID);
+  u.searchParams.set('redirect_uri', new URL(req.url).origin + '/v1/auth/cb');
+  u.searchParams.set('response_type', 'code');
+  u.searchParams.set('scope', 'openid email profile');
+  u.searchParams.set('state', state);
+  u.searchParams.set('prompt', 'select_account');
+  return jres({ url: u.toString(), state });
+}
+async function authCb(req, env) {
+  const q = new URL(req.url).searchParams, state = q.get('state') || '', code = q.get('code') || '';
+  const raw = /^[0-9a-f]{32}$/.test(state) && env.KV ? await env.KV.get('as:' + state) : null;
+  if (!raw || !code) return authPage(false, 'ورود ناموفق بود', 'این لینک منقضی شده یا لغو شد. به برنامه برگردید و دوباره روی ورود بزنید.');
+  try {
+    const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: new URL(req.url).origin + '/v1/auth/cb', grant_type: 'authorization_code' }) });
+    const j = await r.json();
+    if (!r.ok || !j.id_token) throw new Error('token');
+    const b = j.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + '='.repeat((4 - b.length % 4) % 4)), c => c.charCodeAt(0))));
+    if (o.aud !== env.GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(o.iss) || o.email_verified === false || !o.sub) throw new Error('claims');
+    const uid = 'g' + (await hmac(env.GOOGLE_CLIENT_SECRET, 'u:' + o.sub)).slice(0, 30);
+    await env.KV.put('as:' + state, JSON.stringify({ st: 'ok', uid, email: String(o.email || '').slice(0, 120), name: String(o.name || '').slice(0, 80), pic: /^https:\/\//.test(o.picture || '') ? String(o.picture).slice(0, 300) : '' }), { expirationTtl: 300 });
+    return authPage(true, 'ورود انجام شد', 'حالا به برنامه NOVA برگردید. این صفحه را می‌توانید ببندید.');
+  } catch (e) { return authPage(false, 'ورود ناموفق بود', 'گوگل ورود را تأیید نکرد. دوباره تلاش کنید.'); }
+}
+async function authPoll(req, env) {
+  const state = new URL(req.url).searchParams.get('state') || '';
+  if (!/^[0-9a-f]{32}$/.test(state) || !env.KV) return jres({ st: 'gone' });
+  const raw = await env.KV.get('as:' + state);
+  if (!raw) return jres({ st: 'gone' });
+  const o = JSON.parse(raw);
+  if (o.st === 'ok') { await env.KV.delete('as:' + state); return jres(o); }
+  return jres({ st: 'wait' });
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
     const pth = new URL(req.url).pathname;
+    if (req.method === 'POST' && pth.endsWith('/auth/start')) return authStart(req, env);
+    if (req.method === 'GET' && pth.endsWith('/auth/cb')) return authCb(req, env);
+    if (req.method === 'GET' && pth.endsWith('/auth/poll')) return authPoll(req, env);
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
     if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
     if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }
