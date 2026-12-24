@@ -164,6 +164,7 @@ async function hmac(secret, msg) {
 }
 const jres = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...C, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const authPage = (ok, a, b) => new Response('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:system-ui,sans-serif;background:#0f1115;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div><div style="font-size:56px">' + (ok ? '✅' : '⚠️') + '</div><h2>' + a + '</h2><p style="opacity:.8;line-height:1.8">' + b + '</p></div>', { status: ok ? 200 : 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'" } });
+const validId = async (env, id) => { const m = /^(g[0-9a-f]{30})-([0-9a-f]{16})$/.exec(id || ''); return !!m && (await hmac(env.GOOGLE_CLIENT_SECRET, 't:' + m[1])).slice(0, 16) === m[2]; };
 const authHits = new Map();
 async function authStart(req, env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.KV) return err(501, 'login not set up');
@@ -192,7 +193,8 @@ async function authCb(req, env) {
     const b = j.id_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b + '='.repeat((4 - b.length % 4) % 4)), c => c.charCodeAt(0))));
     if (o.aud !== env.GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(o.iss) || o.email_verified === false || !o.sub) throw new Error('claims');
-    const uid = 'g' + (await hmac(env.GOOGLE_CLIENT_SECRET, 'u:' + o.sub)).slice(0, 30);
+    const g0 = 'g' + (await hmac(env.GOOGLE_CLIENT_SECRET, 'u:' + o.sub)).slice(0, 30);
+    const uid = g0 + '-' + (await hmac(env.GOOGLE_CLIENT_SECRET, 't:' + g0)).slice(0, 16);
     await env.KV.put('as:' + state, JSON.stringify({ st: 'ok', uid, email: String(o.email || '').slice(0, 120), name: String(o.name || '').slice(0, 80), pic: /^https:\/\//.test(o.picture || '') ? String(o.picture).slice(0, 300) : '' }), { expirationTtl: 300 });
     return authPage(true, 'ورود انجام شد', 'حالا به برنامه NOVA برگردید. این صفحه را می‌توانید ببندید.');
   } catch (e) { return authPage(false, 'ورود ناموفق بود', 'گوگل ورود را تأیید نکرد. دوباره تلاش کنید.'); }
@@ -213,6 +215,7 @@ export default {
     if (req.method === 'POST' && pth.endsWith('/auth/start')) return authStart(req, env);
     if (req.method === 'GET' && pth.endsWith('/auth/cb')) return authCb(req, env);
     if (req.method === 'GET' && pth.endsWith('/auth/poll')) return authPoll(req, env);
+    if (env.REQUIRE_LOGIN === '1' && env.GOOGLE_CLIENT_SECRET && !(await validId(env, req.headers.get('X-Nova-Id')))) return err(401, 'login required');
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
     if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
     if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }

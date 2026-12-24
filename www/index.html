@@ -578,7 +578,7 @@ function gLogin(){if(!PROXY()){toast(HX('اتصال سرور تنظیم نشده
  const cl=document.createElement('button');cl.className='btn danger';cl.style.flex='none';cl.textContent=HX('بستن','Close');cl.onclick=close;bar.append(cl);
  (async()=>{let j;
   try{const r=await fetch(PROXY()+'/auth/start',{method:'POST',headers:{'X-Nova-Id':DEVID}});
-   if(r.status===501){msg.textContent=HX('ورود با گوگل هنوز روی سرور فعال نشده است. مراحل راه‌اندازی را از سازنده بگیرید.','Google sign-in is not enabled on the server yet.');return}
+   if(r.status===501){window.__loginOff=true;wallCheck();msg.textContent=HX('ورود با گوگل هنوز روی سرور فعال نشده است. فعلاً بدون ورود ادامه بده.','Google sign-in is not enabled on the server yet. Continue without it for now.');return}
    if(r.status===429){msg.textContent=t('e_limit');return}
    if(!r.ok)throw 0;j=await r.json()}catch(e){msg.textContent=errMsg('network');return}
   if(!/^https:\/\/accounts\.google\.com\//.test(j.url||'')){msg.textContent=errMsg('network');return}
@@ -588,10 +588,15 @@ function gLogin(){if(!PROXY()){toast(HX('اتصال سرور تنظیم نشده
   const t0=Date.now();
   while(!dead&&Date.now()-t0<300000){await new Promise(r=>setTimeout(r,2000));if(dead)return;
    try{const r=await fetch(PROXY()+'/auth/poll?state='+encodeURIComponent(j.state));const k=await r.json();
-    if(k.st==='ok'){S.user={uid:String(k.uid),email:String(k.email||''),name:String(k.name||''),pic:/^https:\/\//.test(k.pic||'')?k.pic:''};applyUser();save();close();toast(HX('وارد شدی ✅','Signed in ✅'));acctShow();if($('#v-chat').classList.contains('on'))renderMsgs();return}
+    if(k.st==='ok'){S.user={uid:String(k.uid),email:String(k.email||''),name:String(k.name||''),pic:/^https:\/\//.test(k.pic||'')?k.pic:''};applyUser();save();close();wallCheck();toast(HX('وارد شدی ✅','Signed in ✅'));acctShow();if($('#v-chat').classList.contains('on'))renderMsgs();return}
     if(k.st==='gone'){msg.textContent=HX('این ورود منقضی شد. دوباره تلاش کن.','This sign-in expired. Try again.');return}}catch(e){}}
   if(!dead)msg.textContent=HX('زمان ورود تمام شد. دوباره تلاش کن.','Sign-in timed out. Try again.')})()}
-function gLogout(){S.user=null;applyUser();save();acctShow();if($('#v-chat').classList.contains('on'))renderMsgs()}
+function gLogout(){S.user=null;applyUser();save();acctShow();wallCheck();if($('#v-chat').classList.contains('on'))renderMsgs()}
+function wallCheck(){let w=$('#wall');const need=STANDALONE&&PROXY()&&!S.user&&!window.__loginOff;
+ if(!need){if(w)w.remove();return}
+ if(w)return;w=document.createElement('div');w.id='wall';w.style.cssText='position:fixed;inset:0;z-index:9000;background:var(--bg,#0c1413);color:var(--fg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center';
+ w.innerHTML='<div style="font-size:54px">✨</div><h1 style="margin:0">NOVA AI</h1><p class="sub" style="max-width:320px"></p>';$('p',w).textContent=HX('برای استفاده از برنامه با جیمیل خودت وارد شو. ورود فقط چند ثانیه طول می‌کشد.','Sign in with your Gmail account to use the app. It only takes a few seconds.');
+ const b=document.createElement('button');b.className='btn pri';b.style.cssText='flex:none;padding:12px 22px;font-size:16px';b.textContent=HX('ورود با گوگل (جیمیل)','Sign in with Google (Gmail)');b.onclick=gLogin;w.append(b);document.body.append(w)}
 function acctShow(){const v=$('#v-settings');if(!v)return;let el=$('#acct');if(!el){el=document.createElement('div');el.id='acct';el.className='card panel';el.style.cssText='max-width:720px;margin-bottom:12px';v.insertBefore(el,v.firstChild)}
  el.innerHTML='';const h=document.createElement('h2');h.textContent=HX('حساب کاربری','Account');el.append(h);
  const p=document.createElement('p');p.className='sub';el.append(p);
@@ -603,7 +608,7 @@ function acctShow(){const v=$('#v-settings');if(!v)return;let el=$('#acct');if(!
  else{p.textContent=HX('ورود اختیاری است. با ورود با جیمیل، سهمیه‌ی روزانه‌ات به حساب خودت وصل می‌شود و با عوض کردن گوشی از بین نمی‌رود.','Sign-in is optional. With Gmail your daily quota belongs to your account and survives a new phone.');
   const b=document.createElement('button');b.className='btn pri';b.style.cssText='flex:none';b.textContent=HX('ورود با گوگل (جیمیل)','Sign in with Google (Gmail)');b.onclick=gLogin;el.append(b)}}
 
-applyUser();
+applyUser();wallCheck();
 $('#send').onclick=sendMsg;$('#stop').onclick=()=>{ctl&&ctl.abort();if(hubJob==='proj'&&pctl)pctl.abort();if((hubJob==='vid'||hubJob==='edit')&&vstop)vstop()};$('#newChat').onclick=()=>{newChat();$('#chat').classList.remove('drawer')};
 $('#drawerBtn').onclick=()=>$('#chat').classList.toggle('drawer');$('#csearch').oninput=renderList;
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMsg()}});
