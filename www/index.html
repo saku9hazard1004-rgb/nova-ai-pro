@@ -154,9 +154,6 @@ input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);
  <nav aria-label="main">
   <div class="brand">NOVA <b>AI</b></div>
   <button class="tab" data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span data-i="nav_chat"></span></button>
-  <button class="tab" data-v="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg><span data-i="nav_image"></span></button>
-  <button class="tab" data-v="video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg><span data-i="nav_video"></span></button>
-  <button class="tab" data-v="projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i="nav_proj"></span></button>
   <button class="tab" data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span data-i="nav_tools"></span></button>
   <button class="tab" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i="nav_set"></span></button>
  </nav>
@@ -457,33 +454,34 @@ async function respond(chat,io={}){if(!needAI())return;const a={role:'assistant'
  try{await sample(inp,{cache:false,signal:ctl.signal,...io,onText:({text})=>{a.content=text;const last=$('#msgs .msg.ai:last-child .bubble');if(last){const nb=Math.abs($('#msgs').scrollHeight-$('#msgs').scrollTop-$('#msgs').clientHeight)<80;last.innerHTML=md(text);if(nb)$('#msgs').scrollTop=$('#msgs').scrollHeight}}})}
  catch(e){if(e&&e.text)a.content=e.text;if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code));if(!a.content)chat.msgs.pop()}
  if(a.content&&srcs.length)a.content+='\n\n**'+t('sources')+':**\n'+srcs.slice(0,4).map(x=>'- '+x.title+' — '+x.url).join('\n');ctl=null;setBusy(false);save();renderList();renderMsgs()}
-async function sendMsg(){if(busy)return;const i=$('#input'),v=i.value.trim();if(!v&&!catt.items.length)return;if(!needAI())return;const c=curChat();const tx=catt.txt(),names=catt.items.map(x=>x.name);const io=await imgOpts(catt.imgs());const hubOK=!!v&&!names.length&&hubMaybe(v,c);c.msgs.push({role:'user',content:(tx?tx+'\n\n':'')+(v||(io.images?'(see attached image)':'')),shown:v,files:names});if(!c.title)c.title=(v||names[0]||'').slice(0,40);c.ts=Date.now();i.value='';i.style.height='';catt.clear();save();
- if(hubOK){ctl=new AbortController();setBusy(true);renderMsgs();let rt=null;try{rt=await hubRoute(v,c,ctl.signal)}catch(e){}
+async function sendMsg(){if(busy)return;const i=$('#input'),v=i.value.trim();if(!v&&!catt.items.length)return;if(!needAI())return;const c=curChat();const tx=catt.txt(),names=catt.items.map(x=>x.name);const io=await imgOpts(catt.imgs());const ib=catt.imgs();const hubOK=!!v&&(!names.length||(ib.length===names.length&&/ویدیو|ویدئو|کلیپ|فیلم|اسلاید|video|clip|slideshow|reel/i.test(v)))&&hubMaybe(v,c);c.msgs.push({role:'user',content:(tx?tx+'\n\n':'')+(v||(io.images?'(see attached image)':'')),shown:v,files:names});if(!c.title)c.title=(v||names[0]||'').slice(0,40);c.ts=Date.now();i.value='';i.style.height='';catt.clear();save();
+ if(hubOK){ctl=new AbortController();setBusy(true);renderMsgs();let rt=null;try{rt=await hubRoute(v,c,ctl.signal,ib.length)}catch(e){}
   if(ctl&&ctl.signal.aborted){ctl=null;setBusy(false);renderMsgs();return}
-  if(rt){await hubRun(c,rt);return}ctl=null;setBusy(false)}
+  if(rt){if(ib.length&&rt.intent!=='photovideo')rt=null;else{rt.blobs=ib;await hubRun(c,rt);return}}ctl=null;setBusy(false)}
  respond(c,io)}
 /* ---------- chat hub: the chat is the front door to every studio ---------- */
 const HX=(fa,en)=>S.ui==='fa'?fa:en;
 const HV={};let hubJob='';
-const H_KEY=/(عکس|تصویر|نقاشی|لوگو|پوستر|طرح|ویدیو|ویدئو|فیلم|کلیپ|انیمیشن|سایت|وب\s?سایت|وبسایت|صفحه|بازی|اپ|اپلیکیشن|برنامه|ادیت|تدوین|برش|زیرنویس|image|picture|photo|logo|poster|illustration|drawing|video|clip|reel|film|movie|animation|website|web\s?site|landing|game|app\b|edit|subtitle|trim)/i;
-const H_ACT=/(بساز|بسازی|ساخت|درست|طراحی|بکش|تولید|ایجاد|رسم|بزن|ادیت|تدوین|برش|می‌?خوام|میخوام|لازم دارم|بده|کن(?![\u0600-\u06FF])|عوض|تغییر|اضافه|حذف|بزرگ|کوچک|make|create|build|generate|draw|design|produce|edit|i want|i need|give me|can you|change|add|remove|fix)/i;
+const H_KEY=/(عکس|تصویر|نقاشی|لوگو|پوستر|طرح|ویدیو|ویدئو|فیلم|کلیپ|انیمیشن|سایت|وب\s?سایت|وبسایت|صفحه|بازی|اپ|اپلیکیشن|برنامه|ادیت|تدوین|برش|زیرنویس|پروژه|گالری|منتشر|لینک|apk|publish|gallery|project|image|picture|photo|logo|poster|illustration|drawing|video|clip|reel|film|movie|animation|website|web\s?site|landing|game|app\b|edit|subtitle|trim)/i;
+const H_ACT=/(بساز|بسازی|ساخت|درست|طراحی|بکش|تولید|ایجاد|رسم|بزن|ادیت|تدوین|برش|می‌?خوام|میخوام|لازم دارم|بده|نشان|نمایش|بیار|لیست|show|list|کن(?![\u0600-\u06FF])|عوض|تغییر|اضافه|حذف|بزرگ|کوچک|make|create|build|generate|draw|design|produce|edit|i want|i need|give me|can you|change|add|remove|fix)/i;
 const hubMaybe=(v,c)=>{if(v.length>2500||!H_ACT.test(v))return false;if(H_KEY.test(v))return true;const lm=c&&[...c.msgs].reverse().find(m=>m.role==='assistant');return !!(lm&&lm.card&&!lm.card.err)};
 function hubGuess(v){if(/ادیت|تدوین|زیرنویس|edit|subtitle|trim/i.test(v)&&/ویدیو|ویدئو|فیلم|video/i.test(v))return'edit';if(/بازی|game/i.test(v))return'game';if(/سایت|website|landing/i.test(v))return'site';if(/اپلیکیشن|\bapp\b/i.test(v))return'app';if(/ویدیو|ویدئو|فیلم|کلیپ|انیمیشن|video|clip|reel|film/i.test(v))return'video';if(/عکس|تصویر|نقاشی|لوگو|پوستر|image|picture|photo|logo|poster/i.test(v))return'image';return null}
 const hubLast=c=>[...c.msgs].reverse().find(m=>m.card&&(m.card.pid||m.card.imgId||m.card.type==='video'));
-async function hubRoute(v,c,sig){
+async function hubRoute(v,c,sig,nimg){
  const ctx=c.msgs.slice(-5,-1).map(m=>(m.role==='user'?'User: ':'Assistant: ')+String(m.shown||m.content||'').slice(0,200)).join('\n');
  const lc=hubLast(c);const lk=lc?(lc.card.pid?'project ('+lc.card.type+')':lc.card.type):'none';
  let r=null;
- try{r=await sample.json(`You are the router and creative director of NOVA, an AI studio that lives inside a chat app. Decide whether the user's last message asks to CREATE or EDIT something with a studio tool, or is ordinary conversation.\nTools: image = a picture, photo, logo, poster, illustration or drawing. video = a video, clip, film, ad or animation made from an idea. site = a website or landing page. game = a game of any genre, 2D or 3D. app = a mobile app or interactive tool. edit = editing, cutting, subtitling or transcribing a video file the user owns (they will upload it). change = the user asks to modify, improve or redo the last thing built in this chat (last built: ${lk}). chat = anything else: questions, explanations, advice, code help, writing, or questions ABOUT these tools.\nRecent conversation:\n${ctx||'(none)'}\nMessage: ${v}\n\nReturn ONLY JSON {"intent":"image|video|site|game|app|edit|change|chat","title":"2-4 word name of the thing","prompt":"..."}.\n"prompt" is the finished creative brief in the user's language. Keep every detail the user gave and add only what makes it better. For change, write the COMPLETE new brief including the earlier idea plus the change. By tool: image = subject, setting, mood, light, composition, lens or art style. video = ONE continuous cinematic piece: subject and story arc, settings, mood, camera moves, pacing, colour grade, sound mood, no on-screen text unless asked. site = purpose, audience, sections, visual identity, tone (3D only if asked). game = genre, core loop, phone controls, goals, enemies or obstacles, visual style, 2D or 3D. app = purpose, screens, features, data. edit = exactly what to do to the video (length, silence, subtitles and language, filter, title).`,{signal:sig,cache:false})}catch(e){if(e&&e.code==='cancelled')throw e}
- let it=r&&/^(image|video|site|game|app|edit|change|chat)$/.test(r.intent)?r.intent:(r?'chat':hubGuess(v));
+ try{r=await sample.json(`You are the router and creative director of NOVA, an AI studio that lives inside a chat app. Decide whether the user's last message asks to CREATE or EDIT something with a studio tool, or is ordinary conversation.\nTools: image = a picture, photo, logo, poster, illustration or drawing. video = a video, clip, film, ad or animation made from an idea. site = a website or landing page. game = a game of any genre, 2D or 3D. app = a mobile app or interactive tool. edit = editing, cutting, subtitling or transcribing a video file the user owns (they will upload it). photovideo = a video slideshow made from the photos the user attached (only if ${nimg||0} photos are attached). library = the user wants to see their earlier creations, gallery, history or project list. publish = put the last website, game or app online as a public link. apk = turn the last app or game into an Android APK file. change = the user asks to modify, improve or redo the last thing built in this chat (last built: ${lk}). chat = anything else: questions, explanations, advice, code help, writing, or questions ABOUT these tools.\nRecent conversation:\n${ctx||'(none)'}\nMessage: ${v}\n\nReturn ONLY JSON {"intent":"image|video|photovideo|site|game|app|edit|library|publish|apk|change|chat","title":"2-4 word name of the thing","prompt":"...","opts":{"count":1,"ratio":"auto","style":"auto","negative":"","shots":0,"voice":"both","sound":true,"flow":false,"captions":false}}.\n"opts" only holds what the user asked for, otherwise leave defaults: count = number of images wanted (1 to 4); ratio = auto|1:1|16:9|9:16|4:3 (video allows only 16:9, 9:16, 1:1); style = auto or one of ${STYLES.map(x=>x[0]).join(", ")}; negative = things to avoid in an image; shots = 3 (about 15 s), 5 (about 30 s) or 8 (about 45 s) for a video, 0 for auto; voice = both|f|m (female or male narrator); sound = false only if the user wants no sound; flow = true if the user wants a smooth video with no on-screen text; captions = true if the user wants AI captions on a photo video.\n"prompt" is the finished creative brief in the user's language. Keep every detail the user gave and add only what makes it better. For change, write the COMPLETE new brief including the earlier idea plus the change. By tool: image = subject, setting, mood, light, composition, lens or art style. video = ONE continuous cinematic piece: subject and story arc, settings, mood, camera moves, pacing, colour grade, sound mood, no on-screen text unless asked. site = purpose, audience, sections, visual identity, tone (3D only if asked). game = genre, core loop, phone controls, goals, enemies or obstacles, visual style, 2D or 3D. app = purpose, screens, features, data. edit = exactly what to do to the video (length, silence, subtitles and language, filter, title).`,{signal:sig,cache:false})}catch(e){if(e&&e.code==='cancelled')throw e}
+ let it=r&&/^(image|video|photovideo|site|game|app|edit|library|publish|apk|change|chat)$/.test(r.intent)?r.intent:(r?'chat':hubGuess(v));
  if(!it||it==='chat')return null;
- const out={intent:it,prompt:String((r&&r.prompt)||v).slice(0,1800),title:String((r&&r.title)||'').slice(0,40)};
+ const out={intent:it,prompt:String((r&&r.prompt)||v).slice(0,1800),title:String((r&&r.title)||'').slice(0,40),opts:(r&&r.opts&&typeof r.opts==='object')?r.opts:{}};
  if(it==='change'){if(!lc)return null;const k=lc.card;if(k.pid){const p=S.projects.find(x=>x.id===k.pid);if(!p)return null;out.intent='projchange';out.pid=p.id}else out.intent=k.type;out.title=out.title||k.title}
  return out}
-async function hubImage(brief,sig,upd){
+async function hubImage(brief,sig,upd,o){o=o||{};
  upd(HX('در حال انتخاب سبک…','Choosing a style…'));let d={ratio:'1:1',style:'photo'};try{d=await autoImg(brief,true,true)}catch(e){}
+ if(o.ratio&&AR[o.ratio])d.ratio=o.ratio;if(o.style&&STYLES.some(x=>x[0]===o.style))d.style=o.style;const ng=String(o.negative||'').slice(0,200);
  const style=STYLES.find(s=>s[0]===d.style)||STYLES[0],[w,h]=AR[d.ratio]||AR['1:1'];upd(HX('در حال کشیدن تصویر…','Painting the image…'));
- if(rasterOK()){try{const u=await raster1(brief,d.ratio,style[0],'',sig);const im={id:uid(),url:u,prompt:brief,style:style[1],ratio:d.ratio,ts:Date.now()};S.imgs.unshift(im);trimImgs();return im}catch(e){if(e&&e.code==='cancelled')throw e;if(!(e&&e.code==='noimg'))throw e}}
+ if(rasterOK()){try{const u=await raster1(brief,d.ratio,style[0],ng,sig);const im={id:uid(),url:u,prompt:brief,style:style[1],ratio:d.ratio,ts:Date.now()};S.imgs.unshift(im);trimImgs();return im}catch(e){if(e&&e.code==='cancelled')throw e;if(!(e&&e.code==='noimg'))throw e}}
  const q=`You are an expert SVG illustrator. Create ONE finished, self-contained SVG illustration.\nSubject: ${brief}\nStyle: ${style[2]}\nCanvas: viewBox="0 0 ${w} ${h}" (aspect ratio ${d.ratio}).\nRules: output ONLY the <svg> element (no markdown, no explanation). No scripts, no external links, no <image>, no foreignObject. Use layered shapes, gradients, lighting and a strong composition so it looks polished.`;
  const {text}=await sample(q,{signal:sig,cache:false});const s=cleanSVG(text);if(!s)throw{code:'invalid_json'};const im={id:uid(),svg:s,prompt:brief,style:style[1],ratio:d.ratio,ts:Date.now()};S.imgs.unshift(im);S.imgs=S.imgs.slice(0,24);return im}
 async function hubProject(card,rt,sig,upd){
@@ -495,8 +493,21 @@ async function hubProject(card,rt,sig,upd){
  try{await buildProject(p,rt.prompt)}finally{clearInterval(tm)}
  if(sig.aborted)throw{code:'cancelled'};
  if(!p.files.some(f=>f.path==='index.html')){S.projects=S.projects.filter(z=>z.id!==p.id);throw{code:'invalid_json'}}}
+function hubVOpts(o){const sh=Math.round(+o.shots)||0;if(sh&&$('#vn'))$('#vn').value=sh<=3?'3':sh<=5?'5':'8';
+ if(o.style&&STYLES.some(x=>x[0]===o.style)&&$('#vstyle'))$('#vstyle').value=o.style;
+ if(['16:9','9:16','1:1'].includes(o.ratio)){V.arAuto=false;V.ar=o.ratio}else V.arAuto=true;
+ if(['both','f','m'].includes(o.voice))V.voice=o.voice;if(typeof o.sound==='boolean')V.snd=o.sound;if(typeof o.flow==='boolean')V.flow=o.flow}
+async function hubPhotoVideo(card,rt,sig,upd){
+ if(V.busy)throw{code:'busy'};const bl=(rt.blobs||[]).slice(0,12);if(!bl.length)throw{code:'invalid_json'};
+ V.mode='imgs';V.slides=[];renderVideo();hubVOpts(rt.opts||{});V.slides=bl.map(b=>({id:uid(),text:'',dur:V.sec,url:URL.createObjectURL(b),blob:b}));
+ if((rt.opts||{}).captions){upd(HX('در حال نوشتن زیرنویس هوشمند…','Writing smart captions…'));await aiCaptions()}
+ if(!await vq())throw{code:'limit'};hubJob='vid';
+ const tm=setInterval(()=>{const e=$('#vst');if(e&&e.textContent)upd(e.textContent)},700);
+ try{await renderSlides()}finally{clearInterval(tm)}
+ if(sig.aborted)throw{code:'cancelled'};if(!V.out)throw{code:'invalid_json'};
+ HV[card.id]={url:URL.createObjectURL(V.out.blob),blob:V.out.blob,ext:V.out.ext}}
 async function hubVideo(card,rt,sig,upd){
- if(V.busy)throw{code:'busy'};V.mode='text';renderVideo();const ti=$('#vtopic');if(!ti)throw{code:'invalid_json'};ti.value=rt.prompt;
+ if(V.busy)throw{code:'busy'};V.mode='text';renderVideo();const ti=$('#vtopic');if(!ti)throw{code:'invalid_json'};ti.value=rt.prompt;hubVOpts(rt.opts||{});
  if(!await vq())throw{code:'limit'};hubJob='vid';
  const tm=setInterval(()=>{const e=$('#vst');if(e&&e.textContent)upd(e.textContent)},700);
  RK='video';let ok=false;try{ok=await t2v()}finally{RK=''}
@@ -505,14 +516,17 @@ async function hubVideo(card,rt,sig,upd){
  HV[card.id]={url:URL.createObjectURL(V.out.blob),blob:V.out.blob,ext:V.out.ext}}
 const HICON={image:'🎨',video:'🎬',site:'🌐',game:'🎮',app:'📱',edit:'✂️'};
 async function hubRun(c,rt){
- const card={id:uid(),type:rt.intent==='projchange'?(S.projects.find(x=>x.id===rt.pid)||{}).kind||'site':rt.intent,brief:rt.prompt,title:rt.title||'',st:'',run:true};
+ const card={id:uid(),type:rt.intent==='projchange'?(S.projects.find(x=>x.id===rt.pid)||{}).kind||'site':rt.intent==='photovideo'?'video':(rt.intent==='publish'||rt.intent==='apk')?'site':rt.intent,brief:rt.prompt,title:rt.title||'',st:'',run:true};
  const a={role:'assistant',content:rt.intent==='edit'?HX('ویدیوی خودت را انتخاب کن تا مثل یک ادیتور حرفه‌ای رویش کار کنم.','Pick your video and I will edit it like a professional editor.'):HX('باشه، شروع کردم…','On it…'),card};
  c.msgs.push(a);if(!ctl)ctl=new AbortController();setBusy(true);c.ts=Date.now();
  if(rt.intent==='edit'){card.run=false;ctl=null;setBusy(false);save();renderList();renderMsgs();return}
  renderMsgs();const sig=ctl.signal;
  const upd=s=>{card.st=s;const e=document.querySelector('[data-cid="'+card.id+'"] .hst');if(e)e.textContent=s};
  try{
-  if(rt.intent==='image'){const im=await hubImage(rt.prompt,sig,upd);card.imgId=im.id;a.content=HX('این هم تصویر شما.','Here is your image.')}
+  if(rt.intent==='image'){const n=Math.max(1,Math.min(4,Math.round(+(rt.opts||{}).count)||1));card.imgIds=[];for(let i=0;i<n;i++){if(n>1)upd(HX('تصویر ','Image ')+(i+1)+'/'+n+'…');try{const im=await hubImage(rt.prompt,sig,upd,rt.opts);card.imgIds.push(im.id)}catch(e){if(card.imgIds.length&&!(e&&e.code==='cancelled'))break;throw e}}a.content=HX('این هم تصویر شما.','Here is your image.')}
+  else if(rt.intent==='library'){card.done=true;a.content=HX('این‌ها ساخته‌های توست.','Here is everything you made.')}
+  else if(rt.intent==='publish'||rt.intent==='apk'){const lp=hubLast(c);const pj=lp&&lp.card.pid&&S.projects.find(x=>x.id===lp.card.pid);if(!pj)throw{code:'invalid_json'};card.pid=pj.id;card.done=true;a.content=rt.intent==='apk'?HX('ساخت APK شروع شد. پیشرفتش را پایین صفحه می‌بینی.','APK build started. Watch the progress below.'):HX('در حال منتشر کردن لینک…','Publishing the link…');pubProject(pj,rt.intent==='apk'?'app':'site')}
+  else if(rt.intent==='photovideo'){await hubPhotoVideo(card,rt,sig,upd);card.done=true;a.content=HX('ویدیو از عکس‌هایت آماده شد.','Your photo video is ready.')}
   else if(rt.intent==='video'){await hubVideo(card,rt,sig,upd);card.done=true;a.content=HX('ویدیو آماده شد.','Your video is ready.')}
   else{await hubProject(card,rt,sig,upd);card.done=true;a.content=HX('ساخته شد. اجرا کن و اگر چیزی را می‌خواهی تغییر بدهم همین‌جا بنویس.','Built. Try it, and tell me here if you want anything changed.')}
  }catch(e){const code=e&&e.code;card.err=code==='cancelled'?HX('متوقف شد.','Stopped.'):code==='busy'?HX('یک کار دیگر در حال اجراست؛ کمی بعد دوباره بزن.','Another job is running. Try again in a moment.'):errMsg(code);a.content=card.err}
@@ -545,10 +559,15 @@ function cardEl(a,c){
  const justChat=()=>{if(busy)return;const i=idx();if(i<0)return;c.msgs.splice(i,1);save();respond(c)};
  const del=()=>{const i=idx();if(i>=0){c.msgs.splice(i,1);save();renderMsgs()}};
  if(k.err){const e=document.createElement('div');e.className='sub';e.textContent=k.err;d.append(e);mk(HX('تلاش دوباره','Try again'),again,true);mk(HX('فقط جواب متنی بده','Just answer in text'),justChat);mk('🗑',del);d.append(row);return d}
- if(k.type==='image'){const im=S.imgs.find(x=>x.id===k.imgId);
+ if(k.type==='library'){const L=document.createElement('div');L.style.marginTop='6px';d.append(L);
+  const ims=S.imgs.slice(0,12);if(ims.length){const g=document.createElement('div');g.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px';ims.forEach(im=>{const i=document.createElement('img');i.alt='';i.loading='lazy';i.style.cssText='width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer';i.src=im.url||('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(im.svg));i.onclick=async()=>{try{const b=im.url?await (await fetch(im.url)).blob():new Blob([im.svg],{type:'image/svg+xml'});dl('nova-'+uid()+(im.url?'.png':'.svg'),b)}catch(e){}};g.append(i)});L.append(g);const h=document.createElement('div');h.className='sub';h.textContent=HX('برای دانلود روی هر عکس بزن.','Tap a picture to download it.');L.append(h)}
+  S.projects.slice(0,10).forEach(pj=>{const b=document.createElement('button');b.className='btn';b.style.cssText='flex:none;display:block;margin-top:6px;text-align:start';b.textContent=({site:'🌐 ',game:'🎮 ',app:'📱 '}[pj.kind]||'📁 ')+pj.name;b.onclick=()=>{c.msgs.push({role:'assistant',content:HX('پروژه‌ی «','Project “')+pj.name+HX('»','”'),card:{id:uid(),type:pj.kind,pid:pj.id,title:pj.name,brief:pj.desc||'',done:true}});save();renderMsgs()};L.append(b)});
+  if(!ims.length&&!S.projects.length){const e=document.createElement('div');e.className='sub';e.textContent=HX('هنوز چیزی نساخته‌ای.','You have not made anything yet.');L.append(e)}
+  mk('🗑',del);if(row.children.length)d.append(row);return d}
+ if(k.type==='image'){const ids=k.imgIds||(k.imgId?[k.imgId]:[]);const ims=ids.map(x=>S.imgs.find(y=>y.id===x)).filter(Boolean);const im=ims[0];
   if(!im){const e=document.createElement('div');e.className='sub';e.textContent=HX('این تصویر از گالری پاک شده است.','This image was removed from the gallery.');d.append(e)}
-  else{const img=document.createElement('img');img.alt=k.title||'';img.style.cssText='width:100%;max-width:520px;border-radius:12px;display:block;margin-top:6px;background:#0002';img.src=im.url||('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(im.svg));d.append(img);
-   mk(HX('دانلود','Download'),async()=>{try{const b=im.url?await (await fetch(im.url)).blob():new Blob([im.svg],{type:'image/svg+xml'});dl('nova-'+uid()+(im.url?'.png':'.svg'),b)}catch(e){toast(t('pub_fail'))}},true)}
+  else{ims.forEach((im,i)=>{const img=document.createElement('img');img.alt=k.title||'';img.style.cssText='width:100%;max-width:520px;border-radius:12px;display:block;margin-top:6px;background:#0002';img.src=im.url||('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(im.svg));d.append(img);
+   mk(HX('دانلود','Download')+(ims.length>1?' '+(i+1):''),async()=>{try{const b=im.url?await (await fetch(im.url)).blob():new Blob([im.svg],{type:'image/svg+xml'});dl('nova-'+uid()+(im.url?'.png':'.svg'),b)}catch(e){toast(t('pub_fail'))}},i===0)})}
   mk(HX('یک تصویر دیگر','Another one'),again);mk(HX('فقط جواب متنی بده','Just answer in text'),justChat);mk('🗑',del)}
  else if(k.type==='video'||(k.type==='edit'&&k.done)){const h=HV[k.id];
   if(k.sum){const s=document.createElement('div');s.className='sub';s.style.whiteSpace='pre-wrap';s.textContent=k.sum;d.append(s)}
