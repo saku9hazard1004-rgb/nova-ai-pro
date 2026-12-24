@@ -895,7 +895,7 @@ async function pubProject(p,kind){if(!p.files.find(x=>x.path==='index.html')||!P
  const msg=document.createElement('p');msg.textContent=t('pub_wait');c.append(msg);
  const cl=document.createElement('button');cl.className='btn danger';cl.textContent=t('pclose');cl.onclick=close;
  let j;try{const r=await fetch(PROXY()+'/publish',{method:'POST',headers:{'Content-Type':'application/json','X-Nova-Id':NID},body:JSON.stringify({kind,html:secureHTML(bundleHTML(p)),name:p.name})});const tx=await r.text();
-  if(!r.ok){msg.textContent=/limit:/.test(tx)?t('e_limit'):t('pub_fail')+' '+tx.slice(0,160);c.append(cl);return}j=JSON.parse(tx)}catch(e){msg.textContent=t('pub_fail');c.append(cl);return}
+  if(!r.ok){msg.textContent=/limit:/.test(tx)?t('e_limit'):r.status===501?HX('انتشار لینک روی سرور هنوز فعال نشده است. (در Cloudflare باید کلید GH_TOKEN ثبت شود و در GitHub بخش Pages روی شاخه pub تنظیم شود.)','Publishing is not set up on the server yet (the GH_TOKEN secret and GitHub Pages on branch pub are required).'):r.status===401?HX('ابتدا با گوگل وارد شو.','Please sign in with Google first.'):t('pub_fail')+' ('+r.status+') '+tx.slice(0,160);c.append(cl);return}j=JSON.parse(tx)}catch(e){msg.textContent=t('pub_fail');c.append(cl);return}
  msg.textContent=t('pub_done');
  const row=(label,u)=>{const d=document.createElement('div');d.style.margin='10px 0';d.innerHTML='<b></b><input readonly style="width:100%;direction:ltr;margin:6px 0">';$('b',d).textContent=label;const inp=$('input',d);inp.value=u;inp.onclick=()=>inp.select();
   const bar=document.createElement('div');bar.className='row';
