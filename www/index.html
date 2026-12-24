@@ -363,11 +363,19 @@ if(!STANDALONE){
 }else{sample=makeProvider()}
 function needAI(){if(STANDALONE){if(!provOK()){toast(t('need_prov'));go('settings');return false}return true}if(!sample){toast(t(C?.use?'conn':'noai'));return false}return true}
 const toDataURL=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
+const MIMES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',mp4:'video/mp4',webm:'video/webm',html:'text/html',pdf:'application/pdf',srt:'application/x-subrip',txt:'text/plain',json:'application/json',apk:'application/vnd.android.package-archive'};
+async function writeBig(NN,filename,blob){const CH=3*1024*1024;let first=true;
+ for(let o=0;o<blob.size||first;o+=CH){const ab=await blob.slice(o,o+CH).arrayBuffer(),u8=new Uint8Array(ab);let s='';for(let k=0;k<u8.length;k+=8192)s+=String.fromCharCode.apply(null,u8.subarray(k,k+8192));const data=btoa(s);
+  if(first){await NN.Filesystem.writeFile({path:filename,data,directory:NN.Directory.Cache});first=false}else await NN.Filesystem.appendFile({path:filename,data,directory:NN.Directory.Cache});if(!blob.size)break}}
 async function dl(filename,data){
- if(STANDALONE){try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/plain'});const NN=window.NovaNative;
-   if(NATIVE()&&NN.Filesystem&&NN.Share){const b64=(await toDataURL(blob)).split(',')[1];await NN.Filesystem.writeFile({path:filename,data:b64,directory:NN.Directory.Cache});const r=await NN.Filesystem.getUri({path:filename,directory:NN.Directory.Cache});await NN.Share.share({title:filename,url:r.uri,dialogTitle:filename});toast(t('saved'));return}
+ if(STANDALONE){try{const ext=(filename.split('.').pop()||'').toLowerCase();const blob=data instanceof Blob?(data.type?data:new Blob([data],{type:MIMES[ext]||'application/octet-stream'})):new Blob([data],{type:MIMES[ext]||'text/plain'});const NN=window.NovaNative;
+   if(NATIVE()&&NN.Filesystem){const safe=filename.replace(/[^\p{L}\p{N}._ -]/gu,'_');
+    await writeBig(NN,safe,blob);const r=await NN.Filesystem.getUri({path:safe,directory:NN.Directory.Cache});
+    const mime=MIMES[ext]||blob.type||'application/octet-stream';
+    if(NN.NovaSave){try{await NN.NovaSave.save({path:r.uri,name:safe,mime});NN.Filesystem.deleteFile({path:safe,directory:NN.Directory.Cache}).catch(()=>{});toast(/^image\//.test(mime)?HX('در گالری (پوشه‌ی NOVA) ذخیره شد ✅','Saved to your gallery (NOVA folder) ✅'):/^video\//.test(mime)?HX('در گالری (پوشه‌ی NOVA) ذخیره شد ✅','Saved to your gallery (NOVA folder) ✅'):HX('در پوشه‌ی Downloads/NOVA ذخیره شد ✅','Saved to Downloads/NOVA ✅'));return}catch(e){}}
+    if(NN.Share){await NN.Share.share({title:filename,url:r.uri,dialogTitle:filename});toast(t('saved'));return}}
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();toast(t('saved'))}
-  catch(e){if(!/cancel/i.test(String(e&&(e.message||e))))toast(t('dl_fail'))}return}
+  catch(e){if(!/cancel/i.test(String(e&&(e.message||e))))toast(t('dl_fail')+' ('+String(e&&(e.message||e.code||e)).slice(0,80)+')')}return}
  if(!dls){toast(t('dl_fail'));return}try{await dls.save({filename,data});toast(t('saved'))}catch(e){if(e&&e.code!=='declined')toast(t('dl_fail'))}}
 /* ---- provider adapter: any OpenAI-compatible chat API, key kept on the device ---- */
 const PRESETS=[['custom','',''],['OpenAI','https://api.openai.com/v1','gpt-4o-mini'],['OpenRouter','https://openrouter.ai/api/v1','openai/gpt-4o-mini'],['Google Gemini','https://generativelanguage.googleapis.com/v1beta/openai','gemini-2.5-flash'],['Anthropic','https://api.anthropic.com/v1','claude-sonnet-5-5'],['Ollama (local)','http://localhost:11434/v1','llama3.2']];

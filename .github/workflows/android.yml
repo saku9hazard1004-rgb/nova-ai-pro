@@ -20,6 +20,11 @@ jobs:
       - run: npm install
       - run: npm run build:web
       - run: npx cap add android
+      - name: Add gallery-save plugin
+        run: |
+          D=android/app/src/main/java/app/nova/ai
+          ls $D
+          cp native-android/NovaSavePlugin.java native-android/MainActivity.java $D/
       - run: npx cap sync android
       - name: Build debug APK
         working-directory: android
