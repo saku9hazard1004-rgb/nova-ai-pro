@@ -218,18 +218,14 @@ input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);
     </div>
     <div id="provbox" hidden>
      <h2 style="font-size:16px;margin-top:10px" data-i="prov_title"></h2>
-     <p class="sub" data-i="prov_note"></p>
      <label class="f"><span data-i="prov_preset"></span><select id="ppre"></select></label>
      <label class="f"><span data-i="prov_base"></span><input type="text" id="pbase" dir="ltr" autocomplete="off" spellcheck="false"></label>
      <label class="f"><span data-i="prov_model"></span><input type="text" id="pmodel" dir="ltr" autocomplete="off" spellcheck="false"></label>
      <label class="f"><span data-i="prov_key"></span><input type="password" id="pkey" dir="ltr" autocomplete="off"></label>
      <div class="row"><button class="btn pri" id="ptest" style="flex:none" data-i="prov_test"></button><span class="sub" id="pst" style="flex:3"></span></div>
     </div>
-    <h2 style="font-size:16px;margin-top:10px" data-i="avail"></h2>
-    <ul class="plain" id="have"></ul>
-    <h2 style="font-size:16px;margin-top:10px" data-i="need"></h2>
-    <p class="sub" data-i="need_note"></p>
-    <ul class="plain" id="lack"></ul>
+    <p class="sub" id="usage"></p>
+    <div id="ghbox"></div>
    </div>
   </section>
  </main>
@@ -590,7 +586,7 @@ function cardEl(a,c){
    if(a===c.msgs[c.msgs.length-1])show();else{const b=document.createElement('button');b.className='btn';b.textContent='▶ '+HX('اجرای پیش‌نمایش','Run preview');b.onclick=show;box.append(b)}
    mk(HX('تمام‌صفحه','Fullscreen'),()=>openFull(p),true);
    mk(HX('دانلود HTML','Download HTML'),()=>dl((p.name.replace(/[^\p{L}\p{N}._ -]/gu,'').trim()||'site')+'.html',new Blob([bundleHTML(p)],{type:'text/html'})));
-   if(PROXY()){mk(HX('لینک عمومی','Public link'),()=>pubProject(p,'site'));mk(HX('ساخت APK','Build APK'),()=>pubProject(p,'app'))}
+   if(PROXY()||ghOn()){mk(HX('لینک عمومی','Public link'),()=>pubProject(p,'site'));mk(HX('ساخت APK','Build APK'),()=>pubProject(p,'app'))}
    mk(HX('ویرایش در پروژه‌ها','Open in Projects'),()=>{S.pcur=p.id;save();go('projects')});mk('🗑',del)}}
  if(row.children.length)d.append(row);return d}
 /* ---------- optional Gmail sign-in (system browser + polling, secret stays on the Worker) ---------- */
@@ -812,7 +808,7 @@ function renderProject(box,p){
   const mk=(l,fn,cls)=>{const b=document.createElement('button');b.className='btn sm '+(cls||'');b.style.flex='none';b.textContent=l;b.onclick=fn;bar.append(b)};
   mk(t('code'),()=>{ptab='code';renderProjects()},ptab==='code'?'pri':'');
   if(p.files.find(x=>x.path==='index.html'))mk(t('preview'),()=>{ptab='pv';renderProjects()},ptab==='pv'?'pri':'');
-  if(p.files.find(x=>x.path==='index.html')){mk(t('pfull'),()=>openFull(p),'pri');mk(t('phtml'),()=>dl((p.name.replace(/[^\p{L}\p{N}._ -]/gu,'').trim()||'site')+'.html',new Blob([bundleHTML(p)],{type:'text/html'})));if(PROXY()){mk(t('pub_site'),()=>pubProject(p,'site'));mk(t('pub_apk'),()=>pubProject(p,'app'))}if(!NATIVE())mk(t('ptab'),()=>{const u=URL.createObjectURL(new Blob([bundleHTML(p)],{type:'text/html'}));window.open(u,'_blank')})}
+  if(p.files.find(x=>x.path==='index.html')){mk(t('pfull'),()=>openFull(p),'pri');mk(t('phtml'),()=>dl((p.name.replace(/[^\p{L}\p{N}._ -]/gu,'').trim()||'site')+'.html',new Blob([bundleHTML(p)],{type:'text/html'})));if(PROXY()||ghOn()){mk(t('pub_site'),()=>pubProject(p,'site'));mk(t('pub_apk'),()=>pubProject(p,'app'))}if(!NATIVE())mk(t('ptab'),()=>{const u=URL.createObjectURL(new Blob([bundleHTML(p)],{type:'text/html'}));window.open(u,'_blank')})}
   mk(t('copy'),()=>copyText(f.content));mk('PDF',()=>exportPDF(f.path,'```\n'+f.content+'\n```'));mk(t('zip'),()=>zipProject(p));fc.append(bar);
   if(ptab==='pv'&&p.files.find(x=>x.path==='index.html')){const fr=document.createElement('iframe');fr.className='pv';fr.setAttribute('sandbox','allow-scripts');fr.srcdoc=bundleHTML(p);fc.append(fr)}
   else{const c=document.createElement('div');c.className='code';c.innerHTML=`<div class="codebar"><span>${esc(f.path)}</span><button data-copy>${esc(t('copy'))}</button></div><pre><code></code></pre>`;$('code',c).textContent=f.content;fc.append(c)}}
@@ -888,14 +884,49 @@ async function buildProject(p,req,att){if(!req||!needAI()||pbusy)return;const io
   p.hist.push({req,sum:String(r.summary||'').slice(0,400),ts:Date.now()});p.ts=Date.now();pfile=safePath(r.files[0].path)||pfile;ptab=p.files.find(x=>x.path==='index.html')?'pv':'code';save()}
  catch(e){if(!e||e.code!=='cancelled')toast(errMsg(e&&e.code))}
  pbusy=false;pctl=null;if(S.pcur===p.id&&$('#v-projects').classList.contains('on'))renderProjects()}
-async function pubProject(p,kind){if(!p.files.find(x=>x.path==='index.html')||!PROXY())return;
+
+const GHD='saku9hazard1004-rgb/nova-ai-pro';
+const ghCfg=()=>S.gh&&S.gh.token?{token:S.gh.token,repo:(S.gh.repo||GHD).trim()}:null;
+const ghOn=()=>!!ghCfg();
+async function ghApi(path,init){const c=ghCfg();const r=await fetch('https://api.github.com/repos/'+c.repo+path,{...(init||{}),headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});return r}
+const b64u=str=>{const u=new TextEncoder().encode(str);let b='';for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b)};
+async function ghConnect(st){const c=ghCfg();if(!c){st.textContent=HX('اول کلید را بنویس.','Enter the token first.');return false}
+ st.textContent='…';
+ try{let r=await ghApi('');if(r.status===401){st.textContent=HX('کلید اشتباه یا منقضی است.','The token is wrong or expired.');return false}
+  if(r.status===404){st.textContent=HX('ریپو پیدا نشد یا کلید به آن دسترسی ندارد.','Repository not found or the token has no access.');return false}
+  if(!r.ok){st.textContent=HX('خطا ('+r.status+')','Error ('+r.status+')');return false}
+  const info=await r.json();if(info.permissions&&!info.permissions.push){st.textContent=HX('کلید اجازه‌ی نوشتن ندارد (Contents باید Read and write باشد).','The token cannot write (Contents must be Read and write).');return false}
+  r=await ghApi('/branches/pub');
+  if(r.status===404){const m=await (await ghApi('/git/ref/heads/'+(info.default_branch||'main'))).json();const sha=m&&m.object&&m.object.sha;
+   if(!sha){st.textContent=HX('شاخه‌ی اصلی پیدا نشد.','Main branch not found.');return false}
+   const cr=await ghApi('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/pub',sha})});if(!cr.ok){st.textContent=HX('ساخت شاخه‌ی pub انجام نشد ('+cr.status+').','Could not create branch pub ('+cr.status+').');return false}}
+  let pg=await ghApi('/pages',{method:'POST',body:JSON.stringify({source:{branch:'pub',path:'/'}})});
+  if(pg.status===409||pg.status===422){pg=await ghApi('/pages',{method:'PUT',body:JSON.stringify({source:{branch:'pub',path:'/'}})})}
+  const pgOk=pg.ok||pg.status===204;
+  st.textContent=pgOk?HX('وصل شد ✅ انتشار لینک فعال است.','Connected ✅ publishing is on.'):HX('وصل شد، اما فعال‌سازی Pages انجام نشد ('+pg.status+'). در کلید، دسترسی Pages را روی Read and write بگذار.','Connected, but enabling Pages failed ('+pg.status+'). Give the token Pages: Read and write.');return true
+ }catch(e){st.textContent=HX('اتصال به گیت‌هاب ممکن نشد. اینترنت را بررسی کن.','Could not reach GitHub. Check your internet.');return false}}
+async function ghPublish(kind,html,name){const c=ghCfg();const id=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>(x%36).toString(36)).join('');const apk=kind==='app';const dir=(apk?'apps/':'sites/')+id;
+ const r=await ghApi('/contents/'+dir+'/index.html',{method:'PUT',body:JSON.stringify({message:'publish '+id,branch:'pub',content:b64u(html)})});
+ if(!r.ok){throw{status:r.status===404?404:502,text:'github '+r.status+' '+(await r.text()).slice(0,120)}}
+ const o=c.repo.split('/')[0],n=c.repo.split('/')[1];
+ if(apk){const nm=String(name||'App').replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,30)||'App';const d=await ghApi('/actions/workflows/app.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{id,name:nm}})});if(!d.ok)throw{status:502,text:'dispatch '+d.status}}
+ return{id,direct:true,url:'https://'+o+'.github.io/'+n+'/'+dir+'/',apk:apk?'https://github.com/'+c.repo+'/releases/download/app-'+id+'/app.apk':''}}
+function ghInit(){const box=$('#ghbox');if(!box)return;box.innerHTML='';
+ const h=document.createElement('h2');h.style.cssText='font-size:16px;margin-top:10px';h.textContent=HX('اتصال به گیت‌هاب','GitHub connection');box.append(h);
+ const mkf=(lab,id,type,val,ph)=>{const l=document.createElement('label');l.className='f';const sp=document.createElement('span');sp.textContent=lab;const i=document.createElement('input');i.type=type;i.id=id;i.dir='ltr';i.autocomplete='off';i.spellcheck=false;i.value=val||'';if(ph)i.placeholder=ph;l.append(sp,i);box.append(l);return i};
+ const tk=mkf(HX('کلید گیت‌هاب (Token)','GitHub token'),'ghtok','password',S.gh&&S.gh.token);const rp=mkf(HX('ریپو','Repository'),'ghrepo','text',(S.gh&&S.gh.repo)||GHD);
+ const row=document.createElement('div');row.className='row';const b=document.createElement('button');b.className='btn pri';b.style.flex='none';b.textContent=HX('اتصال و بررسی','Connect and check');const st=document.createElement('span');st.className='sub';st.style.flex='3';row.append(b,st);box.append(row);
+ const sv=()=>{S.gh={token:tk.value.trim(),repo:rp.value.trim()||GHD};save()};tk.onchange=sv;rp.onchange=sv;
+ b.onclick=async()=>{sv();await ghConnect(st)};
+ if(ghOn()){const x=document.createElement('button');x.className='btn danger sm';x.style.flex='none';x.textContent=HX('حذف کلید','Remove token');x.onclick=()=>{S.gh=null;save();ghInit()};row.append(x)}}
+async function pubProject(p,kind){if(!p.files.find(x=>x.path==='index.html')||!(PROXY()||ghOn()))return;
  const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
  const c=document.createElement('div');c.className='card panel';c.style.cssText='max-width:440px;width:100%;max-height:90%;overflow:auto';o.append(c);document.body.append(o);
  const close=()=>{dead=true;o.remove()};let dead=false;
  const msg=document.createElement('p');msg.textContent=t('pub_wait');c.append(msg);
  const cl=document.createElement('button');cl.className='btn danger';cl.textContent=t('pclose');cl.onclick=close;
- let j;try{const r=await fetch(PROXY()+'/publish',{method:'POST',headers:{'Content-Type':'application/json','X-Nova-Id':NID},body:JSON.stringify({kind,html:secureHTML(bundleHTML(p)),name:p.name})});const tx=await r.text();
-  if(!r.ok){msg.textContent=/limit:/.test(tx)?t('e_limit'):r.status===501?HX('انتشار لینک روی سرور هنوز فعال نشده است. (در Cloudflare باید کلید GH_TOKEN ثبت شود و در GitHub بخش Pages روی شاخه pub تنظیم شود.)','Publishing is not set up on the server yet (the GH_TOKEN secret and GitHub Pages on branch pub are required).'):r.status===401?HX('ابتدا با گوگل وارد شو.','Please sign in with Google first.'):t('pub_fail')+' ('+r.status+') '+tx.slice(0,160);c.append(cl);return}j=JSON.parse(tx)}catch(e){msg.textContent=t('pub_fail');c.append(cl);return}
+ let j;try{let r,tx;if(ghOn()){try{j=await ghPublish(kind,secureHTML(bundleHTML(p)),p.name);r={ok:true}}catch(e){if(e&&e.status){r={ok:false,status:e.status};tx=e.text||''}else throw e}}else{r=await fetch(PROXY()+'/publish',{method:'POST',headers:{'Content-Type':'application/json','X-Nova-Id':NID},body:JSON.stringify({kind,html:secureHTML(bundleHTML(p)),name:p.name})});tx=await r.text()}
+  if(!r.ok){msg.textContent=/limit:/.test(tx)?t('e_limit'):r.status===501?HX('انتشار لینک روی سرور هنوز فعال نشده است. (در Cloudflare باید کلید GH_TOKEN ثبت شود و در GitHub بخش Pages روی شاخه pub تنظیم شود.)','Publishing is not set up on the server yet (the GH_TOKEN secret and GitHub Pages on branch pub are required).'):r.status===401?HX('ابتدا با گوگل وارد شو.','Please sign in with Google first.'):ghOn()?HX('انتشار انجام نشد. در تنظیمات «اتصال و بررسی» را بزن. جزئیات: ','Publishing failed. Tap Connect and check in Settings. Details: ')+r.status+' '+(tx||'').slice(0,100):t('pub_fail')+' ('+r.status+') '+tx.slice(0,160);c.append(cl);return}if(!j)j=JSON.parse(tx)}catch(e){msg.textContent=t('pub_fail');c.append(cl);return}
  msg.textContent=t('pub_done');
  const row=(label,u)=>{const d=document.createElement('div');d.style.margin='10px 0';d.innerHTML='<b></b><input readonly style="width:100%;direction:ltr;margin:6px 0">';$('b',d).textContent=label;const inp=$('input',d);inp.value=u;inp.onclick=()=>inp.select();
   const bar=document.createElement('div');bar.className='row';
@@ -904,7 +935,7 @@ async function pubProject(p,kind){if(!p.files.find(x=>x.path==='index.html')||!P
   if(NATIVE()&&window.NovaNative.Share)mk(t('pub_share'),()=>window.NovaNative.Share.share({title:p.name,url:u}).catch(()=>{}));d.append(bar);c.append(d);return d};
  row(kind==='app'?'Web':'Link',j.url);const n=document.createElement('p');n.className='sub';n.textContent=t('pub_note');c.append(n);
  if(kind==='app'&&j.apk){const st=document.createElement('p');st.textContent=t('apk_wait');c.append(st);const holder=document.createElement('div');c.append(holder);c.append(cl);
-  const t0=Date.now();(async()=>{while(!dead&&Date.now()-t0<540000){await new Promise(r=>setTimeout(r,12000));if(dead)return;try{const r=await fetch(PROXY()+'/apk?id='+encodeURIComponent(j.id),{headers:{'X-Nova-Id':NID}});const k=await r.json();if(k.ready){st.textContent=t('apk_ready');const prev=c.lastChild;const d=row(t('pub_apkdl'),j.apk);holder.append(d);return}}catch(e){}}
+  const t0=Date.now();(async()=>{while(!dead&&Date.now()-t0<540000){await new Promise(r=>setTimeout(r,12000));if(dead)return;try{let k;if(j.direct){const r=await ghApi('/releases/tags/app-'+j.id);k={ready:r.ok}}else{const r=await fetch(PROXY()+'/apk?id='+encodeURIComponent(j.id),{headers:{'X-Nova-Id':NID}});k=await r.json()}if(k.ready){st.textContent=t('apk_ready');const prev=c.lastChild;const d=row(t('pub_apkdl'),j.apk);holder.append(d);return}}catch(e){}}
    if(!dead){st.textContent=t('apk_late');holder.append(row(t('pub_apkdl'),j.apk))}})()}
  else c.append(cl)}
 const LSSHIM='<script>try{localStorage.getItem("x")}catch(e){const m={};Object.defineProperty(window,"localStorage",{value:{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]}}})}<\/script>';
@@ -948,14 +979,12 @@ function renderTools(){const box=$('#tbody');box.innerHTML='';
  TOOLS.forEach(T=>{const b=document.createElement('button');b.className='tc';b.innerHTML=`<b>${esc(T[S.ui])}</b><span>${esc(T['d'+S.ui])}</span>`;b.onclick=()=>{S.tool=T.id;renderTools()};g.append(b)});box.append(g)}
 
 /* ---------- settings ---------- */
-async function usageShow(){if(!PROXY())return;let el=$('#usage');if(!el){const h=$('#have');if(!h||!h.parentNode)return;el=document.createElement('p');el.id='usage';el.className='sub';h.parentNode.insertBefore(el,h.parentNode.firstChild)}
+async function usageShow(){if(!PROXY())return;const el=$('#usage');if(!el)return;
  try{const j=await (await fetch(PROXY()+'/usage',{headers:{'X-Nova-Id':NID}})).json();const n=x=>(x||0).toLocaleString(S.ui==='fa'?'fa-IR':'en');const f=k=>n(j[k][0])+'/'+n(j[k][1]);el.textContent=(S.ui==='fa'?'مصرف امروز — گفتگو: ':'Today — chat: ')+f('chat')+(S.ui==='fa'?' · تصویر: ':' · images: ')+f('img')+(S.ui==='fa'?' · ویدیو: ':' · videos: ')+f('vid')}catch(e){}}
 function renderSettings(){acctShow();usageShow();initProv();ctoolsInit();
  const r=$('#sresp');if(!r.options.length){const a=document.createElement('option');a.value='auto';a.textContent='Auto';r.append(a);Object.keys(RL).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=RN[k];r.append(o)})}
  r.value=S.resp;$('#sui').value=S.ui;$('#stheme').value=S.theme;
- const have=S.ui==='fa'?['چت هوشمند با پخش زنده‌ی پاسخ، تاریخچه، جستجو و کپی','استودیوی تصویر (SVG) با ۱۵ سبک و ۴ نسبت','پروژه‌ساز: AI کد می‌نویسد، پیش‌نمایش و ZIP','ابزارهای نوشتن، ترجمه، آزمون و فلش‌کارت','ورودی صوتی (در مرورگرهای پشتیبان)','استودیوی ویدیو: ساخت از متن یا تصویر، ویرایش (برش، سرعت، فیلتر، زیرنویس) و تحلیل','پیوست تصویر و فایل متنی در چت، تصویر، پروژه و ابزارها','رابط فارسی راست‌به‌چپ و انتخاب جدا برای زبان پاسخ']:['Streaming chat with history, search and copy','Image studio (SVG) with 15 styles and 4 ratios','Project builder: AI writes code, preview and ZIP','Writing, translation, quiz and flashcard tools','Voice input (in supported browsers)','Video studio: from text or images, editing (trim, speed, filters, captions) and analysis','Attach images and text files in chat, images, projects and tools','Persian RTL interface with a separate response language'];
- const lack=S.ui==='fa'?['ثبت‌نام، ورود و حساب‌های چنددستگاهی','کیف پول اعتبار و عضویت FREE/PLUS/PRO','پنل مدیریت و گزارش‌ها','مدل‌های آفلاین روی دستگاه','مدل واقعی تولید ویدیو (مثل Sora یا Veo)، عکس فوتورئال، صدا و خواندن PDF/Word','اتصال به Gmail، Drive، GitHub و غیره','اتوماسیون زمان‌بندی‌شده']:['Sign-up, login and multi-device accounts','Credit wallet and FREE/PLUS/PRO memberships','Admin dashboard and reports','On-device offline models','A real video-generation model (like Sora or Veo), photorealistic images, audio, PDF/Word reading','Gmail, Drive, GitHub and other integrations','Scheduled automations'];
- $('#have').innerHTML=have.map(x=>`<li>${esc(x)}</li>`).join('');$('#lack').innerHTML=lack.map(x=>`<li>${esc(x)}</li>`).join('')}
+ ghInit()}
 $('#sui').onchange=e=>{S.ui=e.target.value;save();applyUI();renderSettings()};
 $('#sresp').onchange=e=>{S.resp=e.target.value;save()};
 $('#stheme').onchange=e=>{S.theme=e.target.value;save();applyTheme()};
