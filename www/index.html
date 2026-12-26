@@ -264,7 +264,7 @@ ui_lang:'زبان رابط',resp_lang:'زبان پاسخ هوش مصنوعی',th
 avail:'آنچه در این نسخه کار می‌کند',need:'آنچه نیاز به بک‌اند دارد',need_note:'این بخش‌ها در یک صفحه‌ی وب تنها ساخته نمی‌شوند و عمداً شبیه‌سازی نشده‌اند:',
 
 conn:'در حال اتصال به AI…',noai:'اتصال به AI در این نمایش ممکن نیست. صفحه را داخل AI باز کنید.',
-e_not_granted:'اجازه‌ی استفاده از AI داده نشد.',e_limit:'سهمیه‌ی امروز این بخش تمام شد. فردا دوباره امتحان کنید.',e_rate:'تعداد درخواست‌ها زیاد است یا سهمیه‌ی شما تمام شده. کمی بعد دوباره تلاش کنید.',e_refused:'AI این درخواست را نپذیرفت. آن را تغییر دهید.',e_json:'پاسخ قابل‌خواندن نبود. درخواست را کوتاه‌تر کنید و دوباره بزنید.',e_gen:'خطایی رخ داد. دوباره تلاش کنید.',
+e_not_granted:'اجازه‌ی استفاده از AI داده نشد.',e_limit:'سهمیه‌ی امروز این بخش تمام شد. فردا دوباره امتحان کنید، یا در تنظیمات اشتراک Plus بگیرید.',e_rate:'تعداد درخواست‌ها زیاد است یا سهمیه‌ی شما تمام شده. کمی بعد دوباره تلاش کنید.',e_refused:'AI این درخواست را نپذیرفت. آن را تغییر دهید.',e_json:'پاسخ قابل‌خواندن نبود. درخواست را کوتاه‌تر کنید و دوباره بزنید.',e_gen:'خطایی رخ داد. دوباره تلاش کنید.',
 dl_fail:'ذخیره‌ی فایل انجام نشد',saved:'ذخیره شد',img_fail:'تصویر کامل نشد. توضیح را ساده‌تر کنید.',
 voice:'ورودی صوتی',
 prov_title:'اتصال به سرویس هوش مصنوعی',prov_note:'آدرس و کلید فقط روی همین دستگاه ذخیره می‌شوند و مستقیم به سرویسی که انتخاب می‌کنید فرستاده می‌شوند. هر سرویس سازگار با OpenAI کار می‌کند.',prov_preset:'سرویس آماده',prov_base:'آدرس API',prov_model:'نام مدل',prov_key:'کلید API',prov_test:'آزمایش اتصال',custom:'دلخواه',
@@ -296,7 +296,7 @@ ui_lang:'Interface language',resp_lang:'AI response language',theme:'Theme',th_a
 avail:'What works in this version',need:'What needs a backend',need_note:'These cannot be built honestly inside a single web page, so they are not faked:',
 
 conn:'Connecting to AI…',noai:'AI is not reachable in this view. Open the page inside AI.',
-e_not_granted:'Permission to use AI was not granted.',e_limit:'Today\'s quota for this feature is used up. Try again tomorrow.',e_rate:'Too many requests or your quota is used up. Try again later.',e_refused:'AI declined this request. Change it.',e_json:'The reply could not be read. Shorten the request and retry.',e_gen:'Something went wrong. Try again.',
+e_not_granted:'Permission to use AI was not granted.',e_limit:'Today\'s quota for this feature is used up. Try again tomorrow, or get Plus in Settings.',e_rate:'Too many requests or your quota is used up. Try again later.',e_refused:'AI declined this request. Change it.',e_json:'The reply could not be read. Shorten the request and retry.',e_gen:'Something went wrong. Try again.',
 dl_fail:'File was not saved',saved:'Saved',img_fail:'The image did not finish. Simplify the description.',
 voice:'Voice input',
 prov_title:'AI service connection',prov_note:'The address and key are stored only on this device and sent straight to the service you choose. Any OpenAI-compatible service works.',prov_preset:'Preset',prov_base:'API address',prov_model:'Model name',prov_key:'API key',prov_test:'Test connection',custom:'Custom',
@@ -621,6 +621,26 @@ function wallCheck(){let w=$('#wall');const need=STANDALONE&&PROXY()&&!S.user&&!
  if(w)return;w=document.createElement('div');w.id='wall';w.style.cssText='position:fixed;inset:0;z-index:9000;background:var(--bg,#0c1413);color:var(--fg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center';
  w.innerHTML='<div style="font-size:54px">✨</div><h1 style="margin:0">NOVA AI</h1><p class="sub" style="max-width:320px"></p>';$('p',w).textContent=HX('برای استفاده از برنامه با جیمیل خودت وارد شو. ورود فقط چند ثانیه طول می‌کشد.','Sign in with your Gmail account to use the app. It only takes a few seconds.');
  const b=document.createElement('button');b.className='btn pri';b.style.cssText='flex:none;padding:12px 22px;font-size:16px';b.textContent=HX('ورود با گوگل (جیمیل)','Sign in with Google (Gmail)');b.onclick=gLogin;w.append(b);document.body.append(w)}
+async function subShow(el){const box=document.createElement('div');box.style.cssText='margin-top:14px;padding-top:12px;border-top:1px solid var(--line)';el.append(box);
+ const h=document.createElement('b');h.textContent=HX('اشتراک','Subscription');const st=document.createElement('p');st.className='sub';box.append(h,st);
+ const fmt=n=>(+n).toLocaleString(S.ui==='fa'?'fa-IR':'en')+HX(' تومان',' Toman');
+ let j;try{const r=await fetch(PROXY()+'/sub',{headers:{'X-Nova-Id':NID}});if(!r.ok)throw 0;j=await r.json()}catch(e){box.remove();return}
+ if(j.plus){const d=new Date(j.plus).toLocaleDateString(S.ui==='fa'?'fa-IR':'en');st.textContent=HX('طرح Plus فعال است تا '+d+'. سقف روزانه‌ات چند برابر شده است.','Plus is active until '+d+'. Your daily limits are higher.')}
+ else st.textContent=HX('طرح فعلی: رایگان. با Plus سقف روزانه‌ی چت، تصویر، ویدیو، انتشار و APK چند برابر می‌شود.','Current plan: Free. Plus raises your daily limits for chat, images, video, publishing and APK.');
+ if(!j.pay)return;
+ const row=document.createElement('div');row.className='row';row.style.cssText='flex-wrap:wrap;gap:8px';box.append(row);const msg=document.createElement('p');msg.className='sub';box.append(msg);
+ [[1,HX('۱ ماه','1 month')],[3,HX('۳ ماه','3 months')],[12,HX('۱۲ ماه','12 months')]].forEach(([m,l])=>{const b=document.createElement('button');b.className='btn '+(j.plus?'':'pri');b.style.flex='none';b.textContent=l+' — '+fmt(j.price[m]);
+  b.onclick=async()=>{msg.textContent='…';let u;try{const r=await fetch(PROXY()+'/pay/start',{method:'POST',headers:{'Content-Type':'application/json','X-Nova-Id':NID},body:JSON.stringify({months:m})});
+    if(r.status===501){msg.textContent=HX('پرداخت هنوز روی سرور فعال نشده است.','Payments are not enabled on the server yet.');return}
+    if(r.status===401){msg.textContent=HX('اول با گوگل وارد شو.','Sign in with Google first.');return}
+    if(!r.ok){msg.textContent=HX('درگاه پاسخ نداد. چند دقیقه بعد دوباره امتحان کن.','The gateway did not respond. Try again in a few minutes.');return}
+    u=(await r.json()).url}catch(e){msg.textContent=errMsg('network');return}
+   if(!/^https:\/\/www\.zarinpal\.com\//.test(u||'')){msg.textContent=errMsg('network');return}
+   msg.textContent=HX('صفحه‌ی پرداخت باز شد. بعد از پرداخت به همین برنامه برگرد؛ فعال‌سازی خودکار است.','The payment page opened. Come back here after paying; activation is automatic.');
+   const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.className='btn sm';a.textContent=HX('اگر باز نشد، اینجا بزن','If it did not open, tap here');msg.append(' ',a);
+   try{window.open(u,'_blank')}catch(e){}
+   const t0=Date.now(),was=j.plus||0;(async()=>{while(Date.now()-t0<600000&&document.body.contains(box)){await new Promise(r=>setTimeout(r,3000));try{const k=await (await fetch(PROXY()+'/sub',{headers:{'X-Nova-Id':NID}})).json();if(k.plus&&k.plus>was){toast(HX('اشتراک Plus فعال شد ✅','Plus activated ✅'));acctShow();usageShow();return}}catch(e){}}})()};
+  row.append(b)})}
 function acctShow(){const v=$('#v-settings');if(!v)return;let el=$('#acct');if(!el){el=document.createElement('div');el.id='acct';el.className='card panel';el.style.cssText='max-width:720px;margin-bottom:12px';v.insertBefore(el,v.firstChild)}
  el.innerHTML='';const h=document.createElement('h2');h.textContent=HX('حساب کاربری','Account');el.append(h);
  const p=document.createElement('p');p.className='sub';el.append(p);
@@ -628,7 +648,7 @@ function acctShow(){const v=$('#v-settings');if(!v)return;let el=$('#acct');if(!
   if(S.user.pic){const im=document.createElement('img');im.src=S.user.pic;im.referrerPolicy='no-referrer';im.alt='';im.style.cssText='width:44px;height:44px;border-radius:50%;flex:none';r.append(im)}
   const tx=document.createElement('div');tx.style.flex='3';tx.innerHTML='<b></b><div class="sub"></div>';tx.firstChild.textContent=S.user.name||S.user.email;tx.lastChild.textContent=S.user.email;r.append(tx);el.append(r);
   p.textContent=HX('سهمیه‌ی روزانه‌ی تو به این حساب وصل است و روی هر گوشی که وارد شوی یکی است.','Your daily quota follows this account on every phone you sign in on.');
-  const b=document.createElement('button');b.className='btn danger';b.style.cssText='flex:none;margin-top:8px';b.textContent=HX('خروج','Sign out');b.onclick=gLogout;el.append(b)}
+  const b=document.createElement('button');b.className='btn danger';b.style.cssText='flex:none;margin-top:8px';b.textContent=HX('خروج','Sign out');b.onclick=gLogout;el.append(b);if(PROXY())subShow(el)}
  else{p.textContent=HX('ورود اختیاری است. با ورود با جیمیل، سهمیه‌ی روزانه‌ات به حساب خودت وصل می‌شود و با عوض کردن گوشی از بین نمی‌رود.','Sign-in is optional. With Gmail your daily quota belongs to your account and survives a new phone.');
   const b=document.createElement('button');b.className='btn pri';b.style.cssText='flex:none';b.textContent=HX('ورود با گوگل (جیمیل)','Sign in with Google (Gmail)');b.onclick=gLogin;el.append(b)}}
 

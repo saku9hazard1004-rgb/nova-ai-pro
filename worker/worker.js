@@ -11,12 +11,21 @@ async function qget(env, id, k) {
   if (v === undefined) { v = 0; if (env.KV) { try { v = +(await env.KV.get(key)) || 0; } catch (e) {} } mem.set(key, v); if (mem.size > 20000) mem.clear(); }
   return [key, v];
 }
-async function qok(env, id, k) { const [, v] = await qget(env, id, k); return v < LIM[k]; }
+const PM = { chat: 3, img: 8, vid: 6, vimg: 8, tts: 3, pub: 6, apk: 5, stt: 8 };
+const subc = new Map();
+async function subUntil(env, id) {
+  if (!env.KV || !/^g[0-9a-f]{30}-[0-9a-f]{16}$/.test(id)) return 0;
+  const c = subc.get(id); if (c && Date.now() - c[0] < 60000) return c[1];
+  let u = 0; try { u = +(await env.KV.get('sub:' + id)) || 0; } catch (e) {}
+  subc.set(id, [Date.now(), u]); if (subc.size > 5000) subc.clear(); return u;
+}
+async function lim(env, id, k) { return (await subUntil(env, id)) > Date.now() ? LIM[k] * (PM[k] || 1) : LIM[k]; }
+async function qok(env, id, k) { const [, v] = await qget(env, id, k); return v < (await lim(env, id, k)); }
 async function qinc(env, id, k) {
   const [key, v] = await qget(env, id, k); const n = v + 1; mem.set(key, n);
   if (env.KV && (k !== 'chat' || n % 10 === 0)) { try { await env.KV.put(key, String(n), { expirationTtl: 172800 }); } catch (e) {} }
 }
-async function usage(env, id) { const o = {}; for (const k in LIM) o[k] = [(await qget(env, id, k))[1], LIM[k]]; return new Response(JSON.stringify(o), { headers: { ...C, 'Content-Type': 'application/json' } }); }
+async function usage(env, id) { const o = {}; for (const k in LIM) o[k] = [(await qget(env, id, k))[1], await lim(env, id, k)]; o.plus = (await subUntil(env, id)) > Date.now() ? await subUntil(env, id) : 0; return new Response(JSON.stringify(o), { headers: { ...C, 'Content-Type': 'application/json' } }); }
 const ihits = new Map();
 let cache = { t: 0, ids: [] };
 let dbg = '';
@@ -208,6 +217,59 @@ async function authPoll(req, env) {
   if (o.st === 'ok') { await env.KV.delete('as:' + state); return jres(o); }
   return jres({ st: 'wait' });
 }
+
+// ---- Plus subscription (Zarinpal). Keys stay here: ZARINPAL_MERCHANT, optional PLUS_PRICE (toman), ADMIN_KEY ----
+const ZP = 'https://api.zarinpal.com/pg/v4/payment/';
+const price = (env, months) => { const p = Math.max(1000, parseInt(env.PLUS_PRICE, 10) || 150000); return months === 12 ? Math.round(p * 9) : months === 3 ? Math.round(p * 2.5) : p; };
+async function subInfo(req, env) {
+  const id = req.headers.get('X-Nova-Id') || '', u = await subUntil(env, id);
+  return jres({ plus: u > Date.now() ? u : 0, pay: !!(env.ZARINPAL_MERCHANT && env.KV), price: { 1: price(env, 1), 3: price(env, 3), 12: price(env, 12) } });
+}
+async function payStart(req, env) {
+  if (!env.ZARINPAL_MERCHANT || !env.KV || !env.GOOGLE_CLIENT_SECRET) return err(501, 'payments not set up');
+  const id = req.headers.get('X-Nova-Id') || '';
+  if (!(await validId(env, id))) return err(401, 'login required');
+  let j = {}; try { j = await req.json(); } catch (e) {}
+  const months = [1, 3, 12].includes(+j.months) ? +j.months : 1, amount = price(env, months);
+  let r, d;
+  try {
+    r = await fetch(ZP + 'request.json', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT, amount: amount * 10, currency: 'IRR', description: 'NOVA AI Plus ' + months + ' month', callback_url: new URL(req.url).origin + '/v1/pay/cb' }) });
+    d = await r.json();
+  } catch (e) { return err(502, 'gateway unreachable'); }
+  const au = d && d.data && d.data.authority;
+  if (!au || !/^[A-Za-z0-9]{10,60}$/.test(au)) return err(502, 'gateway refused ' + JSON.stringify((d && d.errors) || '').slice(0, 120));
+  await env.KV.put('pay:' + au, JSON.stringify({ uid: id, amount, months, st: 'wait' }), { expirationTtl: 3600 });
+  return jres({ url: 'https://www.zarinpal.com/pg/StartPay/' + au });
+}
+async function payCb(req, env) {
+  const q = new URL(req.url).searchParams, au = q.get('Authority') || '';
+  const raw = /^[A-Za-z0-9]{10,60}$/.test(au) && env.KV ? await env.KV.get('pay:' + au) : null;
+  if (!raw) return authPage(false, 'پرداخت پیدا نشد', 'این لینک منقضی شده است. به برنامه برگردید و دوباره تلاش کنید.');
+  const o = JSON.parse(raw);
+  if (o.st === 'done') return authPage(true, 'اشتراک فعال است', 'به برنامه NOVA برگردید. این صفحه را می‌توانید ببندید.');
+  if (q.get('Status') !== 'OK') return authPage(false, 'پرداخت انجام نشد', 'پرداخت لغو شد. پولی کسر نشده است. به برنامه برگردید و دوباره تلاش کنید.');
+  try {
+    const r = await fetch(ZP + 'verify.json', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT, amount: o.amount * 10, authority: au }) });
+    const d = await r.json(), code = d && d.data && d.data.code;
+    if (code !== 100 && code !== 101) throw new Error('verify');
+    if (code === 100) {
+      const cur = +(await env.KV.get('sub:' + o.uid)) || 0, base = Math.max(cur, Date.now()), until = base + o.months * 30 * 86400000;
+      await env.KV.put('sub:' + o.uid, String(until)); subc.delete(o.uid);
+      await env.KV.put('pay:' + au, JSON.stringify({ ...o, st: 'done', ref: d.data.ref_id || 0 }), { expirationTtl: 2592000 });
+    }
+    return authPage(true, 'اشتراک فعال شد', 'پرداخت موفق بود. به برنامه NOVA برگردید. این صفحه را می‌توانید ببندید.');
+  } catch (e) { return authPage(false, 'تأیید پرداخت انجام نشد', 'اگر پولی کسر شده، تا ۷۲ ساعت به حسابتان برمی‌گردد. دوباره تلاش کنید.'); }
+}
+async function adminGrant(req, env) {
+  const k = env.ADMIN_KEY || '', a = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (k.length < 16 || a.length !== k.length || (await hmac(k, 'a')) !== (await hmac(a, 'a'))) return err(403, 'forbidden');
+  let j = {}; try { j = await req.json(); } catch (e) {}
+  const uid = String(j.uid || ''), days = Math.min(3650, Math.max(0, +j.days || 0));
+  if (!/^g[0-9a-f]{30}-[0-9a-f]{16}$/.test(uid) || !env.KV) return err(400, 'bad uid');
+  const until = days ? Math.max(+(await env.KV.get('sub:' + uid)) || 0, Date.now()) + days * 86400000 : 0;
+  if (until) await env.KV.put('sub:' + uid, String(until)); else await env.KV.delete('sub:' + uid);
+  subc.delete(uid); return jres({ ok: true, until });
+}
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: C });
@@ -215,7 +277,11 @@ export default {
     if (req.method === 'POST' && pth.endsWith('/auth/start')) return authStart(req, env);
     if (req.method === 'GET' && pth.endsWith('/auth/cb')) return authCb(req, env);
     if (req.method === 'GET' && pth.endsWith('/auth/poll')) return authPoll(req, env);
+    if (req.method === 'GET' && pth.endsWith('/pay/cb')) return payCb(req, env);
+    if (req.method === 'POST' && pth.endsWith('/admin/grant')) return adminGrant(req, env);
     if (env.REQUIRE_LOGIN === '1' && env.GOOGLE_CLIENT_SECRET && !(await validId(env, req.headers.get('X-Nova-Id')))) return err(401, 'login required');
+    if (req.method === 'GET' && pth.endsWith('/sub')) return subInfo(req, env);
+    if (req.method === 'POST' && pth.endsWith('/pay/start')) return payStart(req, env);
     if (req.method === 'POST' && pth.endsWith('/images')) return image(req, env);
     if (req.method === 'GET' && pth.endsWith('/usage')) return usage(env, who(req));
     if (req.method === 'POST' && pth.endsWith('/video')) { const id = who(req); if (!(await qok(env, id, 'vid'))) return err(429, 'limit:vid'); await qinc(env, id, 'vid'); return usage(env, id); }
